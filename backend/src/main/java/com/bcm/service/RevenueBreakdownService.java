@@ -306,6 +306,22 @@ public class RevenueBreakdownService {
     private PeriodAllocation allocate(LocalDateTime from, LocalDateTime to,
                                        Map<UUID, String> staffNames, Map<UUID, String> customerNames,
                                        Map<UUID, String> productNames, Map<UUID, String> courtNames) {
+        return allocate(from,to,staffNames,customerNames,productNames,courtNames,null);
+    }
+
+    public record CourtSlotAllocation(UUID courtId, java.time.LocalTime startTime,
+                                      java.time.LocalTime endTime, BigDecimal amount) {}
+
+    public List<CourtSlotAllocation> courtSlotAllocations(LocalDateTime from,LocalDateTime to) {
+        var slots=new ArrayList<CourtSlotAllocation>();
+        allocate(from,to,Map.of(),Map.of(),Map.of(),Map.of(),slots);
+        return List.copyOf(slots);
+    }
+
+    private PeriodAllocation allocate(LocalDateTime from, LocalDateTime to,
+                                       Map<UUID, String> staffNames, Map<UUID, String> customerNames,
+                                       Map<UUID, String> productNames, Map<UUID, String> courtNames,
+                                       List<CourtSlotAllocation> courtAllocations) {
         List<InvoiceRow> invoices = jdbc.query(
                 "SELECT i.id, i.booking_id, i.created_by AS group_key, i.customer_id, i.court_fee, i.product_fee, i.total_amount, "
                         + "CASE WHEN i.parent_invoice_id IS NULL AND i.court_fee>0 THEN COALESCE(b.discount_amount,0) ELSE 0 END AS court_discount "
@@ -336,12 +352,13 @@ public class RevenueBreakdownService {
 
         Map<UUID, List<CourtSlot>> slotsByBooking = new LinkedHashMap<>();
         for (CourtSlot slot : jdbc.query(
-                "SELECT bd.booking_id, bd.court_id, bd.price FROM booking_details bd "
-                        + "JOIN invoices i ON i.booking_id = bd.booking_id "
-                        + "WHERE i.status = '" + PAID_STATUS + "' AND i.deleted_at IS NULL "
-                        + "AND i.created_at >= ? AND i.created_at < ?",
+                "SELECT bd.booking_id, bd.court_id, bd.price,t.start_time,t.end_time FROM booking_details bd "
+                        + "JOIN time_slots t ON t.id=bd.time_slot_id WHERE EXISTS (SELECT 1 FROM invoices i "
+                        + "WHERE i.booking_id=bd.booking_id AND i.status = '" + PAID_STATUS + "' AND i.deleted_at IS NULL "
+                        + "AND i.created_at >= ? AND i.created_at < ?) ORDER BY bd.id",
                 (rs, rowNum) -> new CourtSlot(rs.getObject("booking_id", UUID.class),
-                        rs.getObject("court_id", UUID.class), rs.getBigDecimal("price")),
+                        rs.getObject("court_id", UUID.class), rs.getBigDecimal("price"),
+                        rs.getTime("start_time").toLocalTime(),rs.getTime("end_time").toLocalTime()),
                 from, to)) {
             slotsByBooking.computeIfAbsent(slot.bookingId(), k -> new ArrayList<>()).add(slot);
         }
@@ -420,6 +437,11 @@ public class RevenueBreakdownService {
                 UUID courtId = courtIds.get(index);
                 DetailAccumulator accumulator = courts.computeIfAbsent(courtId, k -> new DetailAccumulator());
                 accumulator.amount = accumulator.amount.add(courtAmounts.get(index));
+                if(courtAllocations!=null && courtAmounts.get(index).signum()!=0) {
+                    CourtSlot slot=slots.isEmpty()?null:slots.get(index);
+                    courtAllocations.add(new CourtSlotAllocation(courtId,slot==null?null:slot.startTime(),
+                            slot==null?null:slot.endTime(),courtAmounts.get(index)));
+                }
             }
         }
 
@@ -609,7 +631,8 @@ public class RevenueBreakdownService {
 
     private record LineShare(LineRow line, BigDecimal weight) {}
 
-    private record CourtSlot(UUID bookingId, UUID courtId, BigDecimal price) {}
+    private record CourtSlot(UUID bookingId, UUID courtId, BigDecimal price,
+                             java.time.LocalTime startTime,java.time.LocalTime endTime) {}
 
     private record DetailKey(UUID productId, UUID staffId, UUID customerId) {}
 

@@ -12,6 +12,7 @@ const base=process.env.ADMIN_TEST_URL||'http://127.0.0.1:5173';
    await page.route('**/api/**',async route=>{
     const u=new URL(route.request().url());let data=[];
     if(u.pathname==='/api/pos/drafts')data={content:[],page:0,totalPages:0,totalElements:0};
+    if(u.pathname==='/api/analytics/courts')data={from:u.searchParams.get('from'),to:u.searchParams.get('to'),courts:[],totalRevenue:0,unallocatedRevenue:0,page:0,totalPages:0,totalElements:0,districts:[],timeSlots:[]};
     if(u.pathname==='/api/analytics/revenue-dashboard'){
      queries.push(u.search);if(fail)return route.fulfill({status:500,json:{success:false,message:'Không tải được doanh thu'}});
      const from=u.searchParams.get('from'),to=u.searchParams.get('to');
@@ -25,7 +26,7 @@ const base=process.env.ADMIN_TEST_URL||'http://127.0.0.1:5173';
    const nav=page.locator('.sidebar').getByRole('button',{name:'Doanh thu',exact:true});
    if(role==='STAFF'){await page.waitForURL('**/?tab=pos');assert(await nav.isDisabled());assert.equal(queries.length,0);assert.equal(await page.locator('.revenue-dashboard').count(),0);await page.close();continue;}
    await page.getByRole('heading',{name:'Tổng quan doanh thu',exact:true}).waitFor();await page.locator('.rd-kpis article').first().waitFor();
-   assert.equal(await page.locator('.rd-kpis article').count(),4);assert.equal(await page.locator('.revenue-dashboard table').count(),0);assert.equal(await page.locator('.revenue-dashboard .rd-panel').count(),4);assert.match(await page.locator('.rd-kpis').innerText(),/1.000.000/);assert.match(await page.locator('.rd-kpis').innerText(),/25%/);assert.equal(await page.locator('.topbar strong').innerText(),'Doanh thu');
+   await page.getByRole('table',{name:'Doanh thu từng sân'}).waitFor();assert.equal(await page.locator('.rd-kpis article').count(),4);assert.equal(await page.locator('.revenue-dashboard table').count(),1);assert.equal(await page.locator('.revenue-dashboard .rd-panel').count(),5);assert.match(await page.locator('.rd-kpis').innerText(),/1.000.000/);assert.match(await page.locator('.rd-kpis').innerText(),/25%/);assert.equal(await page.locator('.topbar strong').innerText(),'Doanh thu');
    const before=queries.length;let response=page.waitForResponse(r=>r.url().includes('/revenue-dashboard?'),{timeout:3000});await page.getByRole('button',{name:'7 ngày',exact:true}).click();await response;await page.locator('.rd-kpis article').first().waitFor();assert.equal(queries.length,before+1);
    const from=await page.getByLabel('Từ ngày',{exact:true}).inputValue(),to=await page.getByLabel('Đến ngày',{exact:true}).inputValue();assert.equal((new Date(to)-new Date(from))/86400000,6);
    const q=new URLSearchParams(queries.at(-1));assert.equal(q.get('from'),from);assert.equal(q.get('to'),to);
@@ -39,6 +40,6 @@ const base=process.env.ADMIN_TEST_URL||'http://127.0.0.1:5173';
    await page.getByLabel('Từ ngày',{exact:true}).fill('2027-12-31');await page.getByLabel('Đến ngày',{exact:true}).fill('2026-01-01');const count=queries.length;await page.getByRole('button',{name:'Xem doanh thu',exact:true}).click();await page.getByRole('alert').filter({hasText:'Từ ngày không sau Đến ngày'}).waitFor();assert.equal(queries.length,count);
    assert.deepEqual(errors,[]);await page.close();
   }
-  console.log('PASS revenue dashboard: 4 KPI/4 panels, shared dates/quick filters, interactions, comparison, empty/error/recovery, ADMIN/STAFF/CUSTOMER, 1440/1024/768/375, no JS errors.');
+  console.log('PASS revenue dashboard: 4 KPI/5 panels, court revenue table, shared dates/quick filters, interactions, comparison, empty/error/recovery, ADMIN/STAFF/CUSTOMER, 1440/1024/768/375, no JS errors.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -51,13 +51,15 @@ public class StatisticsService {
     public record MatrixRow(String id,String label,List<BigDecimal> values,BigDecimal total) {}
     public record Matrix(String type,List<String> columns,List<MatrixRow> rows,List<BigDecimal> totals,BigDecimal total,String note) {}
     public Matrix matrix(String type,String period,int year,int first,int last,LocalDate from,LocalDate to,String search) {
-        if(!java.util.Set.of("DATE","TIME","IMPORT","STAFF","CUSTOMER","PRODUCT","COURT").contains(type))throw new BadRequestException("Invalid report type");
+        if(!java.util.Set.of("DATE","TIME","INVOICE","IMPORT","STAFF","CUSTOMER","PRODUCT","COURT").contains(type))throw new BadRequestException("Invalid report type");
         if(!java.util.Set.of("DATE","MONTH","QUARTER","YEAR","YEARS").contains(period)||!period.equals("DATE")&&(year<1||year>9998||first<1||last>9998||first>last||last-first>49))throw new BadRequestException("Invalid period/year range");
         if(from!=null&&to!=null&&from.isAfter(to))throw new BadRequestException("Từ ngày không được sau Đến ngày");
         var cols=new ArrayList<String>();var starts=new ArrayList<LocalDate>();var ends=new ArrayList<LocalDate>();
         if(type.equals("DATE")||period.equals("DATE")){
             validateDailyRange(from,to);
-            String source=type.equals("IMPORT")?"select min(import_date) as first,max(import_date) as last from import_orders where status='RECEIVED'":"select min(created_at)::date as first,max(created_at)::date as last from invoices where status='PAID' and deleted_at is null";
+            String source=type.equals("IMPORT")?"select min(import_date) as first,max(import_date) as last from import_orders where status='RECEIVED'":type.equals("TIME")?
+                "select min(activity_date) as first,max(activity_date) as last from (select created_at::date as activity_date from invoices where status='PAID' and deleted_at is null union all select import_date from import_orders where status='RECEIVED') activity":
+                "select min(created_at)::date as first,max(created_at)::date as last from invoices where status='PAID' and deleted_at is null";
             var bounds=jdbc.queryForMap(source);
             LocalDate lo=from!=null?from:bounds.get("first")==null?to:((java.sql.Date)bounds.get("first")).toLocalDate();
             LocalDate hi=to!=null?to:bounds.get("last")==null?from:((java.sql.Date)bounds.get("last")).toLocalDate();
@@ -73,7 +75,7 @@ public class StatisticsService {
             for(int y=begin;y<=end;y++)for(int m=1;m<=12;m+=step){LocalDate d=LocalDate.of(y,m,1);cols.add(step==12?""+y:step==3?"Q"+((m-1)/3+1)+"/"+y:"T"+m+"/"+y);starts.add(d);ends.add(d.plusMonths(step));}
         }
         var data=new java.util.LinkedHashMap<String,List<BigDecimal>>();var labels=new java.util.HashMap<String,String>();
-        if(type.equals("TIME"))for(String k:List.of("Tổng thu","Chi phí nhập","Chênh lệch")){data.put(k,new ArrayList<>(java.util.Collections.nCopies(cols.size(),BigDecimal.ZERO)));labels.put(k,k);}
+        if(type.equals("TIME"))for(String k:List.of("Tổng thu","Chi phí nhập","Chênh lệch")){data.put(k,new ArrayList<>(java.util.Collections.nCopies(cols.size(),BigDecimal.ZERO)));labels.put(k,switch(k){case "Chi phí nhập"->"Tổng chi";case "Chênh lệch"->"Lợi nhuận";default->k;});}
         String code=search==null?"":search.strip();
         if(type.equals("STAFF"))code=resolveStaffCode(code);
         for(int i=0;i<starts.size();i++){
@@ -104,7 +106,7 @@ public class StatisticsService {
         }
         var rows=new ArrayList<MatrixRow>();var totals=new ArrayList<>(java.util.Collections.nCopies(cols.size(),BigDecimal.ZERO));
         for(var e:data.entrySet()){BigDecimal total=e.getValue().stream().reduce(BigDecimal.ZERO,BigDecimal::add);rows.add(new MatrixRow(e.getKey(),labels.get(e.getKey()),e.getValue(),total));if(!type.equals("TIME")||e.getKey().equals("Tổng thu"))for(int i=0;i<totals.size();i++)totals.set(i,totals.get(i).add(e.getValue().get(i)));}
-        rows.sort(java.util.Comparator.comparing(MatrixRow::label).thenComparing(MatrixRow::id));
+        if(!type.equals("TIME"))rows.sort(java.util.Comparator.comparing(MatrixRow::label).thenComparing(MatrixRow::id));
         return new Matrix(type,cols,rows,totals,totals.stream().reduce(BigDecimal.ZERO,BigDecimal::add),type.equals("COURT")?"Tiền sân sau phân bổ giảm giá, không gồm sản phẩm":type.equals("PRODUCT")?"Giá trị sản phẩm sau phân bổ giảm giá, không gồm tiền sân":"Chỉ hóa đơn PAID chưa xóa và phiếu nhập RECEIVED");
     }
 
@@ -127,9 +129,9 @@ public class StatisticsService {
         try(var bytes=new java.io.ByteArrayOutputStream();var zip=new java.util.zip.ZipOutputStream(bytes)){
             var sheet=new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>");
             java.util.function.Function<String,String> cell=v->"<c t=\"inlineStr\"><is><t>"+v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")+"</t></is></c>";
-            sheet.append("<row>").append(cell.apply("BCM - "+switch(m.type()){case "IMPORT"->"Phiếu nhập hàng";case "STAFF"->"Nhân viên";case "CUSTOMER"->"Khách hàng";case "PRODUCT"->"Sản phẩm";case "COURT"->"Tiền sân";default->"Hóa đơn";})).append("</row><row>").append(cell.apply(filters)).append("</row><row>").append(cell.apply(m.note())).append("</row><row>").append(cell.apply("Chỉ tiêu"));
+            sheet.append("<row>").append(cell.apply("BCM - "+switch(m.type()){case "TIME"->"Tổng kết";case "IMPORT"->"Phiếu nhập hàng";case "STAFF"->"Nhân viên";case "CUSTOMER"->"Khách hàng";case "PRODUCT"->"Sản phẩm";case "COURT"->"Tiền sân";default->"Hóa đơn";})).append("</row><row>").append(cell.apply(filters)).append("</row><row>").append(cell.apply(m.note())).append("</row><row>").append(cell.apply("Chỉ tiêu"));
             for(String c:m.columns())sheet.append(cell.apply(c));sheet.append(cell.apply("Tổng cộng (VND)")).append("</row>");
-            var all=new ArrayList<>(m.rows());all.add(new MatrixRow("TOTAL","Tổng cộng",m.totals(),m.total()));
+            var all=new ArrayList<>(m.rows());if(!m.type().equals("TIME"))all.add(new MatrixRow("TOTAL","Tổng cộng",m.totals(),m.total()));
             for(var r:all){sheet.append("<row>").append(cell.apply(r.label()));var values=new ArrayList<>(r.values());values.add(r.total());for(var v:values)sheet.append("<c s=\"1\"><v>").append(v.toPlainString()).append("</v></c>");sheet.append("</row>");}
             sheet.append("</sheetData></worksheet>");
             var entries=java.util.Map.of(

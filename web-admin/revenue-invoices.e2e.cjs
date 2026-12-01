@@ -128,10 +128,10 @@ async function accountInvoiceRegression(){
     assert.equal(new URLSearchParams(requests.filter(r=>r.path==='/api/analytics/invoices').at(-1).query).has('customerId'),false);
     await page.getByRole('button',{name:'Tài khoản',exact:true}).click();
     await page.locator('.ms-main tbody tr').first().waitFor();
-    await page.getByRole('button',{name:'+ Thêm khách hàng',exact:true}).click();
+    await page.getByRole('button',{name:'+ Thêm',exact:true}).click();
     const d=page.locator('.ms-sub');for(const [name,value] of [['Họ tên','Khách mới'],['Email','new@ui.test'],['Số điện thoại','0987654321'],['Địa chỉ','Test'],['Mật khẩu','Password123!']])await d.getByLabel(name,{exact:true}).fill(value);
     await d.getByRole('button',{name:'Lưu',exact:true}).click();await d.waitFor({state:'hidden'});
-    const sent=requests.find(r=>r.path==='/api/admin/customers'&&r.method==='POST');assert(sent&&sent.body.password==='Password123!');assert.equal(sent.body.roles,undefined);
+    const sent=requests.find(r=>r.path==='/api/admin/accounts'&&r.method==='POST');assert(sent&&sent.body.password==='Password123!');assert.equal(sent.body.role,'CUSTOMER');assert.equal(sent.body.roles,undefined);
     await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();assert.equal(requests.filter(r=>r.method==='DELETE').length,0);
     await page.getByRole('dialog').getByRole('button',{name:'Hủy',exact:true}).click();assert.equal(requests.filter(r=>r.method==='DELETE').length,0);
     assert.equal(await page.locator('tbody tr .record-actions button').count(),2);
@@ -143,7 +143,7 @@ async function accountInvoiceRegression(){
     await dialog.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();
     assert(await dialog.getByRole('button',{name:'Khóa tài khoản',exact:true}).isDisabled());
     assert(await dialog.getByRole('button',{name:'Hủy',exact:true}).isDisabled());
-    assert(await page.getByRole('button',{name:'+ Thêm khách hàng',exact:true}).isDisabled());
+    assert(await page.getByRole('button',{name:'+ Thêm',exact:true}).isDisabled());
     release();holdMutation=null;await dialog.waitFor({state:'hidden'});await page.getByText('Đã khóa',{exact:true}).waitFor();
     assert(await page.getByRole('button',{name:'Mở khóa tài khoản',exact:true}).isEnabled());
     await page.getByRole('button',{name:'Mở khóa tài khoản',exact:true}).click();

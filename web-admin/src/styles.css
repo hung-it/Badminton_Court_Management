@@ -381,6 +381,18 @@ code.clickable-code:hover{background:#dbe8d8;color:#0e3527}
 .revenue-dashboard .rd-notice{padding:10px 12px;background:#f5f5eb;border-radius:8px}
 .revenue-dashboard .rd-notes{padding:0 4px}
 .revenue-dashboard .rd-note{margin-bottom:0}
+.revenue-dashboard .rd-court-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;padding-bottom:14px;border-bottom:1px solid #e4ebe1}
+.revenue-dashboard .rd-court-filters .field{min-width:0;margin:0;gap:6px;font-size:13px;color:#526758}
+.revenue-dashboard .rd-court-filters input,.revenue-dashboard .rd-court-filters select{width:100%;min-width:0;height:40px;padding:8px 10px;border:1px solid #d8e2d6;border-radius:7px;background:#fff;color:#243e30;font-size:14px}
+.revenue-dashboard .rd-court-actions{display:flex;gap:8px;flex-wrap:wrap}.revenue-dashboard .rd-court-actions button{min-height:40px;white-space:nowrap}
+.revenue-dashboard .rd-court-summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:16px 0;font-size:13px;color:#526758}.revenue-dashboard .rd-court-summary strong{color:#174d3a;font-size:16px}
+.revenue-dashboard .rd-court-table{max-width:100%;max-height:560px;overflow:auto;border:1px solid #e1e8df;border-radius:8px}
+.revenue-dashboard .rd-court-table table{width:100%;min-width:650px;border-collapse:separate;border-spacing:0;font-size:13px}
+.revenue-dashboard .rd-court-table th,.revenue-dashboard .rd-court-table td{padding:12px;text-align:left;border-bottom:1px solid #e9eee6;vertical-align:top;overflow-wrap:anywhere}
+.revenue-dashboard .rd-court-table th{position:sticky;top:0;background:#f0f5ec;font-weight:600;color:#526758;z-index:1}.revenue-dashboard .rd-court-table td:last-child,.revenue-dashboard .rd-court-table th:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.revenue-dashboard .rd-court-table tbody tr:last-child td{border-bottom:0}.revenue-dashboard .rd-court-table td small{display:block;color:#83907f;font-size:11px;margin-top:4px}
+.revenue-dashboard .rd-court-pagination{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:13px}
+@media(min-width:761px){.revenue-dashboard .rd-court-actions{grid-column:span 2;flex-wrap:nowrap}}
 .revenue-dashboard button:focus-visible,.revenue-dashboard [role=button]:focus-visible{outline:2px solid #7da069;outline-offset:3px}
 .revenue-dashboard [role=button]{cursor:pointer}
 @media(max-width:1200px){.revenue-dashboard .rd-donut-wrap{flex-direction:column;gap:0}.revenue-dashboard .rd-donut{flex-basis:auto;width:160px;height:160px}.revenue-dashboard .rd-slices{width:100%}.revenue-dashboard .rd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -56,6 +56,15 @@ Khi thực sự cần nâng cấp: sao lưu và kiểm tra bản sao lưu, rồi
 cần thiết sau khi đối chiếu trạng thái schema. `scripts/start-shared-docker.ps1`
 giữ quy trình backup trước upgrade và đã dùng đường dẫn thư mục mới.
 
+- `upgrades/preserve-existing-history-upgrade.sql`: nâng cấp cộng thêm cho DB
+  Booking/POS đã nâng cấp trước đây, chỉ chạy khi được cho phép rõ ràng và đã
+  thử khôi phục/nâng cấp trên DB riêng. Bổ sung các cột tài khoản, người mua,
+  snapshot loại hàng và quản lý khuyến mãi còn thiếu; không seed, backfill hoặc
+  sửa các giá trị cũ. Giữ constraint/trigger chuyển khoản cũ, đồng thời sửa tham
+  chiếu hàm bảo vệ để `pg_restore` không phụ thuộc `search_path`. Nếu còn lịch sử
+  `BANK_TRANSFER`, bắt buộc đã có trigger bảo vệ cả receipt và hóa đơn. Backend
+  đọc được lịch sử này; các API tạo thanh toán vẫn từ chối `BANK_TRANSFER`.
+  Không chạy lại toàn bộ upgrade/seed trên DB đó bằng script khởi động chung.
 - `upgrades/legacy-bank-transfer-upgrade.sql`: chỉ kiểm tra và chặn dữ liệu phương
   thức không hỗ trợ; không chuyển đổi hoặc cung cấp chế độ đọc BANK_TRANSFER.
 - `scripts/remove-legacy-transfer-seed.ps1 -Database <tên_DB>`: sao lưu đầy đủ rồi
