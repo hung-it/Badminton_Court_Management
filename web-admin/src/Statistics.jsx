@@ -1,7 +1,7 @@
 import {InlinePanel,MainSubArea,rowProps} from './MainSub.jsx';
 import React,{useEffect,useState,useRef} from 'react';
 const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(n||0);
-const types={TIME:'Hóa đơn',IMPORT:'Phiếu nhập hàng',STAFF:'Nhân viên',CUSTOMER:'Khách hàng',PRODUCT:'Sản phẩm',COURT:'Tiền sân'};
+const types={TIME:'Tổng kết',IMPORT:'Phiếu nhập hàng',STAFF:'Nhân viên',CUSTOMER:'Khách hàng',PRODUCT:'Sản phẩm',COURT:'Tiền sân'};
 export default function Statistics({api,initialYear}){
  const y=initialYear||new Date().getFullYear();
  const [refresh,setRefresh]=useState(0);

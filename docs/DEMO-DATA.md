@@ -31,9 +31,9 @@ Mật khẩu demo chung: **`Demo@123`**, lưu BCrypt trong SQL.
 
 | Vai trò | Email | Số lượng |
 | --- | --- | --- |
-| ADMIN | `admin.demo@bcm.test` | 1 |
-| STAFF | `staff1.demo@bcm.test` … `staff4.demo@bcm.test` | 4 |
-| CUSTOMER | `customer1.demo@bcm.test` … `customer9.demo@bcm.test` | 9 |
+| ADMIN | `admin@bcm.test` | 1 |
+| STAFF | `staff1@bcm.test` … `staff4@bcm.test` | 4 |
+| CUSTOMER | `customer1@bcm.test` … `customer9@bcm.test` | 9 |
 | CUSTOMER vãng lai | `guest@bcm.com` | 1 |
 
 Tổng 15 tài khoản. ADMIN có thêm profile Staff để ghi nhận người thao tác, nhưng chỉ

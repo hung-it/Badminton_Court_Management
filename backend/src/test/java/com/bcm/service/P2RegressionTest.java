@@ -84,7 +84,7 @@ class P2RegressionTest {
         var report=new StatisticsService.Matrix("STAFF",List.of("2026"),List.of(new StatisticsService.MatrixRow(id,"Thu ngân",List.of(BigDecimal.TEN),BigDecimal.TEN)),List.of(BigDecimal.TEN),BigDecimal.TEN,"");
         when(statistics.matrix("STAFF","YEAR",2026,2024,2026,null,null,id)).thenReturn(report);
         when(statistics.excel(any(),anyString())).thenReturn(new byte[0]);
-        new com.bcm.controller.AnalyticsController(mock(AnalyticsService.class),statistics,mock(RevenueBreakdownService.class))
+        new com.bcm.controller.AnalyticsController(mock(AnalyticsService.class),statistics,mock(RevenueBreakdownService.class),mock(CourtRevenueService.class))
                 .excel("STAFF","YEAR",2026,2024,2026,null,null,id);
         var filters=org.mockito.ArgumentCaptor.forClass(String.class);verify(statistics).excel(eq(report),filters.capture());
         assertThat(filters.getValue()).contains("Thu ngân").doesNotContain(id);

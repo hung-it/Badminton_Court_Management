@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import CourtRevenue from './CourtRevenue.jsx';
 const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:2}).format(n||0);
 const number=n=>new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(n||0);
 const date=d=>new Date(d+'T00:00:00').toLocaleDateString('vi-VN');
@@ -60,6 +61,7 @@ export default function RevenueBreakdown({api}){
     {data.topCourts.length?<div className="rd-bars">{data.topCourts.map((v,i)=><button key={v.label+'-'+i} className={hover.court===i?'is-selected':''} aria-label={v.label+': '+money(v.amount)} onMouseEnter={()=>tip('court',i)} onFocus={()=>tip('court',i)} onClick={()=>tip('court',i)}><span className="rd-court-name" title={v.label}>{i+1}. {v.label}</span><span className="rd-track"><i style={{width:Math.max(1,Number(v.amount)/Number(data.topCourts[0].amount)*100)+'%'}}/></span><strong>{money(v.amount)}</strong></button>)}</div>:<p className="rd-state">Chưa có dữ liệu tiền sân đủ chính xác để xếp hạng.</p>}
     {hover.court!=null&&data.topCourts[hover.court]&&<p className="rd-tooltip" role="status">{data.topCourts[hover.court].label}: {money(data.topCourts[hover.court].amount)} · {number(data.topCourts[hover.court].percent)}% tiền sân</p>}
    </article>
+   <CourtRevenue api={api} range={applied}/>
    {data.warnings.length>0&&<div className="rd-notes" aria-label="Lưu ý dữ liệu">{data.warnings.map(w=><p key={w}>{w}</p>)}</div>}
   </>}
  </section>

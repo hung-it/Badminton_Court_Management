@@ -27,6 +27,19 @@ public class AnalyticsController {
     private final AnalyticsService analyticsService;
     private final com.bcm.service.StatisticsService statisticsService;
     private final com.bcm.service.RevenueBreakdownService revenueBreakdownService;
+    private final com.bcm.service.CourtRevenueService courtRevenueService;
+
+    @GetMapping("/courts")
+    @Operation(summary="Doanh thu từng sân có bộ lọc và phân trang", description="Chỉ ADMIN. Ngày tính theo created_at của hóa đơn PAID chưa xóa, bao gồm hai ngày biên. Tiền sân sau giảm được phân bổ theo giá booking đã lưu trước khi lọc quận, tên/mã sân, khung giờ. Khung giờ chỉ gồm các ca chơi nằm trọn trong startTime..endTime. 20 sân mỗi trang; totalRevenue tính toàn bộ sân phù hợp, không chỉ trang hiện tại. sort: REVENUE_DESC, REVENUE_ASC, NAME_ASC, NAME_DESC, DISTRICT_ASC.")
+    public ApiResponse<com.bcm.dto.response.CourtRevenueResponse> courts(
+            @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue="") String district,@RequestParam(defaultValue="") String search,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.TIME) java.time.LocalTime startTime,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.TIME) java.time.LocalTime endTime,
+            @RequestParam(defaultValue="REVENUE_DESC") String sort,@RequestParam(defaultValue="0") int page) {
+        return ApiResponse.success(courtRevenueService.report(from,to,district,search,startTime,endTime,sort,page));
+    }
 
     @GetMapping("/revenue-dashboard")
     @Operation(summary="Dashboard doanh thu theo khoảng ngày", description="Chỉ ADMIN. Hóa đơn PAID chưa xóa, ghi nhận theo created_at. Hai ngày biên được tính đủ. Kỳ trước có cùng số ngày. Phân bổ và phương thức thiếu căn cứ được báo riêng.")
@@ -94,7 +107,7 @@ public class AnalyticsController {
     }
 
     @GetMapping("/statistics/matrix")
-    @Operation(summary="Bảng thống kê theo đối tượng", description="type: TIME, DATE, IMPORT, STAFF, CUSTOMER, PRODUCT, COURT (tiền sân); dùng cùng type và bộ lọc cho Excel.")
+    @Operation(summary="Bảng thống kê theo đối tượng", description="type: TIME (Tổng kết: Tổng thu, Tổng chi, Lợi nhuận), INVOICE (từng hóa đơn), DATE (hóa đơn theo ngày), IMPORT, STAFF, CUSTOMER, PRODUCT, COURT (tiền sân); dùng cùng type và bộ lọc cho Excel.")
     public ApiResponse<com.bcm.service.StatisticsService.Matrix> matrix(
        @RequestParam(defaultValue="TIME") String type,@RequestParam(defaultValue="MONTH") String period,
        @RequestParam(defaultValue="2026") int year,@RequestParam(defaultValue="2024") int fromYear,@RequestParam(defaultValue="2026") int toYear,

@@ -1,5 +1,6 @@
 package com.bcm.service;
 import com.bcm.dto.request.AdminAccountUpdateRequest;
+import com.bcm.dto.request.AdminAccountCreateRequest;
 import com.bcm.exception.*;
 import com.bcm.repository.UserRepository;
 import com.bcm.security.UserPrincipal;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 @Service @RequiredArgsConstructor @Transactional(readOnly=true)
 public class AdminAccountService {
  private final JdbcTemplate jdbc; private final UserRepository users; private final com.bcm.security.WalkInGuestIdentity guest;
+ private final org.springframework.security.crypto.password.PasswordEncoder encoder;
  @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
  private static final String FROM=" from users u left join customers c on c.user_id=u.id left join staffs s on s.user_id=u.id ";
  private static final String SELECT="select u.id,u.full_name,u.email,u.phone,coalesce(c.address,u.address) address,u.created_at,u.deleted_at,c.id customer_id,s.id staff_id,s.position,"
@@ -44,6 +46,22 @@ public class AdminAccountService {
   if(rows.isEmpty())throw new ResourceNotFoundException("Account not found");var v=rows.get(0);UUID c=(UUID)v.get("customerId");
   v.put("bookings",c==null?List.of():jdbc.queryForList("select id,status,court_fee,created_at from bookings where customer_id=? order by created_at desc,id",c));
   v.put("invoices",c==null?List.of():jdbc.queryForList("select id,status,total_amount,created_at from invoices where customer_id=? and status='PAID' and deleted_at is null order by created_at desc,id",c));return v;
+ }
+ @Transactional public Map<String,Object> create(AdminAccountCreateRequest r) {
+  if(r.role()==null||!Set.of("STAFF","CUSTOMER").contains(r.role()))throw new BadRequestException("Chỉ được chọn Thu ngân hoặc Khách hàng.");
+  com.bcm.security.CredentialPolicy.requireNewPassword(r.password());
+  String email=com.bcm.security.CredentialPolicy.email(r.email()),phone=r.phone().strip();
+  if("guest@bcm.com".equals(email)||"0000000000".equals(phone.replaceAll("[^0-9]","")))throw new BadRequestException("Không sử dụng thông tin dành riêng cho khách vãng lai.");
+  if(jdbc.queryForObject("select count(*) from users where lower(email)=?",Long.class,email)>0)throw new DuplicateResourceException("Email đã được sử dụng.");
+  var roleIds=jdbc.queryForList("select id from roles where role_name=? and deleted_at is null for share",UUID.class,r.role());
+  if(roleIds.size()!=1)throw new BadRequestException("Vai trò tài khoản hiện không khả dụng.");
+  var account=com.bcm.entity.User.builder().email(email).passwordHash(encoder.encode(r.password()))
+   .fullName(r.fullName().strip()).phone(phone).address(r.address())
+   .roles(new HashSet<>(Set.of(entityManager.find(com.bcm.entity.Role.class,roleIds.get(0))))).build();
+  users.saveAndFlush(account);
+  if("STAFF".equals(r.role()))jdbc.update("insert into staffs(id,user_id,full_name,phone,position,created_at,updated_at) values (?,?,?,?,?,?,?)",UUID.randomUUID(),account.getId(),account.getFullName(),phone,"Thu ngân",account.getCreatedAt(),account.getUpdatedAt());
+  else jdbc.update("insert into customers(id,user_id,full_name,phone,address,created_at,updated_at) values (?,?,?,?,?,?,?)",UUID.randomUUID(),account.getId(),account.getFullName(),phone,r.address(),account.getCreatedAt(),account.getUpdatedAt());
+  return detail(account.getId());
  }
  private void lockUser(UUID id){if(jdbc.queryForList("select id from users where id=? for update",UUID.class,id).isEmpty())throw new ResourceNotFoundException("Account not found");}
  @Transactional public void update(UUID id,AdminAccountUpdateRequest r){

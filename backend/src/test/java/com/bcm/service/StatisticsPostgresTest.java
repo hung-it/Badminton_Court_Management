@@ -26,6 +26,58 @@ class StatisticsPostgresTest {
     @Autowired AnalyticsService analytics;
     @Autowired JdbcTemplate jdbc;
 
+    @Test void summaryKeepsIncomeExpenseAndProfitSeparateFromInvoiceRows() throws Exception {
+        UUID user=UUID.randomUUID(),customer=UUID.randomUUID(),supplier=UUID.randomUUID(),invoice=UUID.randomUUID(),received=UUID.randomUUID();
+        jdbc.update("INSERT INTO users(id,email,password_hash,full_name,phone) VALUES (?,?,'test','Summary test','0900000901')",user,user+"@summary.test");
+        jdbc.update("INSERT INTO customers(id,user_id,full_name,phone) VALUES (?,?,'Summary test','0900000901')",customer,user);
+        jdbc.update("INSERT INTO suppliers(id,name) VALUES (?,'Summary test')",supplier);
+        jdbc.update("INSERT INTO invoices(id,customer_id,payment_method,status,court_fee,product_fee,total_amount,created_at) VALUES (?,?,'CASH','PAID',100,0,100,'2092-06-01')",invoice,customer);
+        jdbc.update("INSERT INTO invoices(customer_id,status,court_fee,product_fee,total_amount,created_at) VALUES (?,'DRAFT',999,0,999,'2092-06-15')",customer);
+        jdbc.update("INSERT INTO invoices(customer_id,payment_method,status,court_fee,product_fee,total_amount,created_at) VALUES (?,'CASH','PAID',700,0,700,'2092-07-01')",customer);
+        jdbc.update("INSERT INTO import_orders(id,supplier_id,status,total_amount,import_date) VALUES (?,?,'RECEIVED',150,'2092-06-30')",received,supplier);
+        jdbc.update("INSERT INTO import_orders(supplier_id,status,total_amount,import_date) VALUES (?,'DRAFT',999,'2092-06-15')",supplier);
+        for(String period:java.util.List.of("MONTH","QUARTER","YEAR","YEARS","DATE")) {
+            var summary=statistics.matrix("TIME",period,2092,2092,2092,LocalDate.of(2092,6,1),LocalDate.of(2092,6,30),"");
+            assertThat(summary.rows()).extracting(StatisticsService.MatrixRow::label).containsExactly("Tổng thu","Tổng chi","Lợi nhuận");
+            assertThat(summary.rows().get(0).total()).isEqualByComparingTo("100");
+            assertThat(summary.rows().get(1).total()).isEqualByComparingTo("150");
+            assertThat(summary.rows().get(2).total()).isEqualByComparingTo("-50");
+            var invoices=statistics.matrix("INVOICE",period,2092,2092,2092,LocalDate.of(2092,6,1),LocalDate.of(2092,6,30),"");
+            assertThat(invoices.columns()).isEqualTo(summary.columns());
+            assertThat(invoices.rows()).extracting(StatisticsService.MatrixRow::id).containsExactly(invoice.toString());
+            assertThat(invoices.total()).isEqualByComparingTo(summary.rows().get(0).total());
+            var imports=statistics.matrix("IMPORT",period,2092,2092,2092,LocalDate.of(2092,6,1),LocalDate.of(2092,6,30),"");
+            assertThat(imports.rows()).extracting(StatisticsService.MatrixRow::id).containsExactly(received.toString());
+            assertThat(imports.total()).isEqualByComparingTo(summary.rows().get(1).total());
+        }
+        var empty=statistics.matrix("TIME","YEAR",2093,2093,2093,null,null,"");
+        assertThat(empty.rows()).hasSize(3).allSatisfy(row->assertThat(row.total()).isEqualByComparingTo("0"));
+        var summary=statistics.matrix("TIME","MONTH",2092,2092,2092,LocalDate.of(2092,6,1),LocalDate.of(2092,6,30),"");
+        try(var zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(statistics.excel(summary,"June 2092")))) {
+            java.util.zip.ZipEntry entry;String sheet="";
+            while((entry=zip.getNextEntry())!=null)if(entry.getName().equals("xl/worksheets/sheet1.xml"))sheet=new String(zip.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(sheet).contains("BCM - Tổng kết","Tổng thu","Tổng chi","Lợi nhuận");
+            var document=javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new java.io.ByteArrayInputStream(sheet.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            assertThat(document.getElementsByTagName("row").getLength()).isEqualTo(7);
+            var numbers=document.getElementsByTagName("v");
+            assertThat(new java.math.BigDecimal(numbers.item(numbers.getLength()-1).getTextContent())).isEqualByComparingTo("-50");
+        }
+    }
+
+    @Test void dailySummaryIncludesExpenseDatesBeyondTheLastInvoice() {
+        UUID supplier=UUID.randomUUID();
+        jdbc.update("INSERT INTO suppliers(id,name) VALUES (?,'Expense-only summary')",supplier);
+        var latest=jdbc.queryForObject("select coalesce(max(d),current_date) from (select created_at::date d from invoices where status='PAID' and deleted_at is null union all select import_date from import_orders where status='RECEIVED') activity",java.sql.Date.class).toLocalDate();
+        var start=latest.plusDays(1);
+        var expenseDay=start.plusDays(4);
+        jdbc.update("INSERT INTO import_orders(supplier_id,status,total_amount,import_date) VALUES (?,'RECEIVED',125,?)",supplier,expenseDay);
+        var summary=statistics.matrix("TIME","DATE",start.getYear(),start.getYear(),start.getYear(),start,null,"");
+        assertThat(summary.columns()).hasSize(5);
+        assertThat(summary.rows().get(0).total()).isEqualByComparingTo("0");
+        assertThat(summary.rows().get(1).total()).isEqualByComparingTo("125");
+        assertThat(summary.rows().get(2).total()).isEqualByComparingTo("-125");
+    }
+
     @Test void statisticsMatchesRevenueAndInventoryAcrossQuarterAndYearBoundaries() {
         UUID user=UUID.randomUUID(),customer=UUID.randomUUID(),supplier=UUID.randomUUID();
         jdbc.update("INSERT INTO users(id,email,password_hash,full_name,phone) VALUES (?,?,'test','Statistics test','0000000001')",user,user+"@statistics.test");
