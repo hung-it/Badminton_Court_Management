@@ -337,27 +337,28 @@ useEffect(()=>{
  </>}
 
  {/* POS PANEL */}
- {tab==='pos'&&<div>
-  <div className="page-heading"><div><span className="eyebrow">OPERATIONS</span><h1>Bán hàng tại quầy (POS)</h1></div></div>
+ {tab==='pos'&&<div className="pos-page">
+  <section className="pos-terminal-section" aria-label="Bán hàng tại quầy (POS)">
+  <div className="page-heading"><div><span className="eyebrow">OPERATIONS</span><h1>Bán hàng tại quầy (POS)</h1><p className="muted">Chọn mặt hàng hoặc dịch vụ để bán cho khách thuê sân hoặc khách vãng lai.</p></div></div>
   <div className="pos-layout">
    <div className="pos-catalog">
-    <div className="toolbar" style={{padding:'0 0 16px',borderBottom:'1px solid #edf0e8'}}>
+    <div className="toolbar pos-catalog-toolbar">
      <label className="search" style={{width:'100%'}}><span>⌕</span><input placeholder="Tìm mặt hàng hoặc dịch vụ…" value={posSearch} onChange={e=>setPosSearch(e.target.value)}/></label>
     </div>
     <div className="pos-product-grid">
      {data.products.filter(p=>(!isImportProduct(p)||Number(p.price)>0)&&p.name.toLocaleLowerCase('vi').includes(posSearch.toLocaleLowerCase('vi'))).map(p=><div className="pos-product-card" key={p.id}>
       <div><h4>{p.name}</h4><p>{labels[p.type]||p.type} · Đơn vị: {p.unit}</p><p>{p.type==='SERVICE'?'Dịch vụ không quản tồn':'Tồn kho: '+(p.stockQuantity??0)}</p></div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:'10px'}}>
+      <div className="pos-product-footer">
        <span className="price">{money(p.price)}</span>
-       <button className="primary" style={{padding:'7px 12px',fontSize:'11px'}} onClick={()=>addToCart(p)}>Thêm +</button>
+       <button className="primary pos-add-btn" onClick={()=>addToCart(p)}>Thêm +</button>
       </div>
      </div>)}
     </div>
    </div>
    <div className="pos-cart-panel pos-order-panel">
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><h3>Đơn hàng hiện tại</h3><button className="secondary" style={{padding:'5px 10px',fontSize:'11px'}} onClick={()=>setPosCart([])} disabled={!posCart.length}>Xóa trắng</button></div>
+    <div className="pos-cart-head"><h3>Đơn hàng hiện tại</h3><button className="secondary pos-clear-btn" onClick={()=>setPosCart([])} disabled={!posCart.length}>Xóa trắng</button></div>
     <div className="pos-cart-items">
-     {!posCart.length?<p className="muted" style={{textAlign:'center',padding:'30px 0'}}>Chưa có sản phẩm trong đơn.</p>:posCart.map(item=><div className="pos-cart-item" key={item.id}>
+     {!posCart.length?<p className="muted pos-cart-empty">Chưa có sản phẩm trong đơn.</p>:posCart.map(item=><div className="pos-cart-item" key={item.id}>
       <div style={{flex:1}}><strong>{item.name}</strong><br/><small className="muted">{money(posQuote?.lines.find(l=>l.productId===item.id)?.unitPrice??item.price)} × {item.quantity}</small>{posQuote?.lines.find(l=>l.productId===item.id)?.promotionName&&<small className="promotion-applied">{posQuote.lines.find(l=>l.productId===item.id).promotionName}: −{money(posQuote.lines.find(l=>l.productId===item.id).discountAmount)}</small>}</div>
       <div className="pos-stepper">
        <button onClick={()=>updateCartQuantity(item.id,-1)}>−</button>
@@ -400,8 +401,8 @@ useEffect(()=>{
     </div>
    </div>
   </div>
-  {posHistory.length>0&&<div className="content-panel" style={{marginTop:'24px'}}><div style={{padding:'16px 20px',borderBottom:'1px solid #edf0e8'}}><h3>Giao dịch POS gần đây</h3></div><div className="table-scroll"><table><thead><tr><th>Mã giao dịch</th><th>Thời gian</th><th>Số món</th><th>Khuyến mãi</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{posHistory.map(h=><tr key={h.id}><td><strong>{h.id}</strong></td><td>{h.time}</td><td>{h.items.length} món</td><td>{money(h.discount||0)}</td><td><strong>{money(h.total)}</strong></td><td><span className={"badge "+(h.status==='DRAFT'?'MAINTENANCE':'AVAILABLE')}>{h.status==='DRAFT'?'Chờ kết toán':h.status==='CANCELLED'?'Đã hủy':'Đã thanh toán'}</span></td><td>{h.status==='DRAFT'&&<span>Quản lý tại danh sách đơn nháp bên dưới</span>}</td></tr>)}</tbody></table></div></div>}
-
+  {posHistory.length>0&&<div className="content-panel pos-recent-panel"><div className="pos-recent-head"><h3>Giao dịch POS gần đây</h3></div><div className="table-scroll"><table><thead><tr><th>Mã giao dịch</th><th>Thời gian</th><th>Số món</th><th>Khuyến mãi</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{posHistory.map(h=><tr key={h.id}><td><strong>{h.id}</strong></td><td>{h.time}</td><td>{h.items.length} món</td><td>{money(h.discount||0)}</td><td><strong>{money(h.total)}</strong></td><td><span className={"badge "+(h.status==='DRAFT'?'MAINTENANCE':'AVAILABLE')}>{h.status==='DRAFT'?'Chờ kết toán':h.status==='CANCELLED'?'Đã hủy':'Đã thanh toán'}</span></td><td>{h.status==='DRAFT'&&<span>Quản lý tại danh sách đơn nháp bên dưới</span>}</td></tr>)}</tbody></table></div></div>}
+  </section>
 
  <PosDrafts api={api} refreshKey={draftRefresh} onCancelled={async id=>{setPosHistory(rows=>rows.map(r=>r.id===id?{...r,status:'CANCELLED'}:r));setCheckoutSlip(null);setPosQuoteVersion(v=>v+1);await load();}}/>
  </div>}
