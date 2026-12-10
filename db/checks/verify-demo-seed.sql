@@ -16,15 +16,18 @@ BEGIN
        OR (SELECT count(*) FROM import_orders)<>15
        OR (SELECT count(*) FROM bookings WHERE status='COMPLETED')<>100
        OR (SELECT count(*) FROM bookings WHERE status='PAID')<>2
-       OR (SELECT count(*) FROM bookings WHERE status='PENDING')<>1
-       OR (SELECT count(*) FROM bookings)<>103
+       OR (SELECT count(*) FROM bookings WHERE status='PENDING')<>2
+       OR (SELECT count(*) FROM bookings WHERE status='EXPIRED')<>1
+       OR (SELECT count(*) FROM bookings)<>105
        OR (SELECT count(*) FROM invoices WHERE status='PAID')<>162
-       OR (SELECT count(*) FROM invoices WHERE status='DRAFT')<>1
+       OR (SELECT count(*) FROM invoices WHERE status='DRAFT')<>2
+       OR (SELECT count(*) FROM invoices WHERE status='CANCELLED')<>1
        OR (SELECT count(*) FROM promotions WHERE code LIKE 'KM-OFF-%' AND NOT is_active)<>3 THEN
         RAISE EXCEPTION 'BCM dataset counts do not match';
     END IF;
-    IF (SELECT count(DISTINCT date_trunc('month',created_at)) FROM invoices)<>12 THEN
-        RAISE EXCEPTION 'Expected invoices across twelve calendar months';
+    IF (SELECT count(DISTINCT date_trunc('month',created_at)) FROM invoices
+        WHERE status='PAID' AND created_at<current_date)<>12 THEN
+        RAISE EXCEPTION 'Expected historical paid invoices across twelve calendar months';
     END IF;
     IF EXISTS(SELECT 1 FROM invoices i WHERE i.product_fee<>(SELECT sum(d.quantity*d.unit_price) FROM invoice_details d WHERE d.invoice_id=i.id)
         OR i.total_amount<>i.court_fee+i.product_fee-i.discount_amount

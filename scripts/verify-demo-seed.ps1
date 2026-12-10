@@ -89,4 +89,16 @@ SqlFile "$output/edits.sql"
 $edited = Fingerprint
 SqlFile (Join-Path $root 'db/demo-seed.sql')
 if ($edited -cne (Fingerprint)) { throw 'Seed overwrote user edits' }
-Write-Host "PASS: concurrent first install, SQL invariants, exact rerun and edit preservation. Test DB: $database; logs: $output"
+
+$stockQuery = 'SELECT md5(string_agg(to_jsonb(p)::text, '''' ORDER BY p.id)) FROM products p'
+$stockBefore = & docker exec $Container psql -X -At -U bcm_admin -d $database -c $stockQuery
+if ($LASTEXITCODE -ne 0) { throw 'Cannot read stock before statistics seed' }
+SqlFile (Join-Path $root 'db/seeds/statistics-demo.sql')
+SqlFile (Join-Path $root 'db/checks/verify-statistics-demo.sql')
+$stockAfter = & docker exec $Container psql -X -At -U bcm_admin -d $database -c $stockQuery
+if ($LASTEXITCODE -ne 0 -or $stockBefore -cne $stockAfter) { throw 'Statistics seed changed live catalog or stock' }
+$statistics = Fingerprint
+SqlFile (Join-Path $root 'db/seeds/statistics-demo.sql')
+if ($statistics -cne (Fingerprint)) { throw 'Statistics seed rerun changed existing data' }
+
+Write-Host "PASS: concurrent first install, SQL invariants, exact rerun, edit preservation and statistics coverage. Test DB: $database; logs: $output"

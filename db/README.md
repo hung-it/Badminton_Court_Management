@@ -16,9 +16,11 @@ db/
 │   └── remove-legacy-transfer-seed.sql # Dọn đúng một fixture cũ, opt-in
 ├── seeds/
 │   ├── branches-seed.sql            # Danh mục cơ sở/sân
+│   ├── statistics-demo.sql         # Hóa đơn và chi phí mẫu theo kỳ
 │   └── revenue-breakdown-sample.sql # Mẫu báo cáo cũ, chỉ chạy thủ công
 └── checks/
-    └── verify-demo-seed.sql         # Kiểm tra DB demo mới
+    ├── verify-demo-seed.sql         # Kiểm tra bộ demo nền
+    └── verify-statistics-demo.sql   # Kiểm tra bộ thống kê bổ sung
 ```
 
 ## DB mới trên máy khác
@@ -38,6 +40,7 @@ Compose tự nạp theo thứ tự dưới đây khi PostgreSQL volume còn tr�
 5. `upgrades/court-promotions-upgrade.sql`.
 6. `demo-seed.sql`.
 7. `upgrades/email-identity-upgrade.sql`.
+8. `seeds/statistics-demo.sql`.
 
 Tên đích trong `/docker-entrypoint-initdb.d` được giữ nguyên để tương thích cách
 chạy psql và tài liệu demo. Chỉ đường dẫn source trên host thay đổi. Hibernate
@@ -79,13 +82,19 @@ giữ quy trình backup trước upgrade và đã dùng đường dẫn thư m�
   không gọi gateway hoặc trừ kho. Chạy lại giữ nguyên dữ liệu/ngày cũ, từ chối bộ seed
   thiếu hoặc đã sửa. Không tự chạy khi start project. Kiểm tra bằng
   `node scripts/verify-vnpay-demo-seed.cjs` (chỉ ghi bảng TEMP theo session).
-- `checks/verify-demo-seed.sql`: chỉ đọc, dành cho DB demo vừa khởi tạo; số lượng
-  không còn khớp khi người dùng đã kết toán/nhập kho hoặc thêm giao dịch.
+- `seeds/statistics-demo.sql`: thêm hóa đơn đã thanh toán, phiếu nhập đã nhận và
+  booking đã hoàn tất để xem thống kê theo kỳ. `docker compose up -d --build` tự
+  bổ sung bộ thống kê cho volume đã có demo nền và schema hiện hành. Tham khảo
+  cách kiểm tra trong [DEMO-DATA.md](../docs/DEMO-DATA.md#dataseed-thống-kê-theo-kỳ).
+- `checks/verify-demo-seed.sql`: kiểm tra số đếm chính xác của bộ demo nền trước
+  khi nạp bổ sung hoặc thực hiện giao dịch. `checks/verify-statistics-demo.sql`
+  kiểm tra dữ liệu thống kê bổ sung ngay sau khi nạp.
 
 ## Kiểm tra
 
-`scripts/verify-demo-seed.ps1` dùng schema và seed theo cấu trúc mới, tạo DB test
-riêng, kiểm tra hai lần nạp đồng thời, tổng tiền, tồn kho và không ghi đè khi chạy lại.
+`scripts/verify-demo-seed.ps1` tạo DB test riêng. Script kiểm tra nạp bộ demo nền
+đồng thời, tổng tiền, tồn kho và việc nạp lại. Sau đó script kiểm tra độ phủ theo
+kỳ, đối soát tiền thu và nhập hàng của bộ thống kê bổ sung.
 Các test Java đọc SQL và các script khởi động/acceptance cũng đã cập nhật đường dẫn.
 
 Lịch sử nâng cấp và sao lưu được giữ tại

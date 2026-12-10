@@ -2,14 +2,14 @@ name: badminton_court_management
 
 services:
   postgres:
-    image: postgres:15-alpine
+    image: &postgres-image postgres:15-alpine
     container_name: bcm-postgres
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: badminton_court_db
-      POSTGRES_USER: bcm_admin
-      POSTGRES_PASSWORD: "12345"
+      POSTGRES_DB: &postgres-db badminton_court_db
+      POSTGRES_USER: &postgres-user bcm_admin
+      POSTGRES_PASSWORD: &postgres-password "12345"
       PGDATA: /var/lib/postgresql/data/pgdata
 
     ports:
@@ -62,6 +62,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./db/seeds/statistics-demo.sql
+        target: /docker-entrypoint-initdb.d/10-statistics-demo.sql
+        read_only: true
+        bind:
+          create_host_path: false
 
     healthcheck:
       # The temporary init server accepts Unix sockets before seed completion.
@@ -70,6 +76,27 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+
+  statistics-demo:
+    image: *postgres-image
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: *postgres-db
+      PGUSER: *postgres-user
+      PGPASSWORD: *postgres-password
+    entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/seed/statistics-demo.sql"]
+    volumes:
+      - type: bind
+        source: ./db/seeds/statistics-demo.sql
+        target: /seed/statistics-demo.sql
+        read_only: true
+        bind:
+          create_host_path: false
 
 
   backend:
@@ -83,6 +110,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      statistics-demo:
+        condition: service_completed_successfully
 
     environment:
       # Pin JVM local zone to the business zone so any code still using the

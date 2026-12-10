@@ -8,7 +8,7 @@
 Cài Docker Desktop với Linux containers, mở Docker Engine, clone code và tại thư mục gốc chạy:
 
 ```sh
-git clone --branch dataseed --single-branch https://github.com/hung-it/Badminton_Court_Management.git
+git clone --branch develop --single-branch https://github.com/hung-it/Badminton_Court_Management.git
 cd Badminton_Court_Management
 docker compose up -d --build
 ```
@@ -20,8 +20,9 @@ docker compose up -d --build
 
 Không cần cài Java, Node, Maven hoặc PostgreSQL trên máy host. Các cổng trên phải
 đang trống. Thứ tự init DB: migration → booking-ux upgrade → branches seed →
-product-promotions upgrade → court-promotions upgrade → demo seed. Backend chờ
-PostgreSQL hoàn tất init; hai web được build tĩnh và phục vụ bằng Nginx, proxy `/api`
+product-promotions upgrade → court-promotions upgrade → demo seed → email-identity upgrade
+→ statistics demo. Backend chờ PostgreSQL hoàn tất init và service `statistics-demo`
+kiểm tra dữ liệu thống kê. Hai web được build tĩnh và phục vụ bằng Nginx, proxy `/api`
 đến backend trong mạng Docker. Các biến VNPay trong `.env.example` là tùy chọn;
 seed demo không gọi gateway, không cần secret. Chạy VNPay thật/sandbox cần cấu hình riêng.
 
@@ -34,10 +35,9 @@ Mật khẩu demo chung: **`Demo@123`**, lưu BCrypt trong SQL.
 | ADMIN | `admin@bcm.test` | 1 |
 | STAFF | `staff1@bcm.test` … `staff4@bcm.test` | 4 |
 | CUSTOMER | `customer1@bcm.test` … `customer9@bcm.test` | 9 |
-| CUSTOMER vãng lai | `guest@bcm.com` | 1 |
 
-Tổng 15 tài khoản. ADMIN có thêm profile Staff để ghi nhận người thao tác, nhưng chỉ
-mang quyền ADMIN; bốn nhân viên mang quyền STAFF. Guest nằm trong mười khách hàng.
+Tổng 14 tài khoản đăng nhập. ADMIN có thêm hồ sơ nhân viên để ghi nhận người
+thao tác. Bốn nhân viên mang quyền STAFF. Khách vãng lai thanh toán tại POS.
 `BCM_SEED_ENABLED=false` trong Compose tránh seeder Java tạo thêm tài khoản ngoài bộ này.
 
 ## Dữ liệu
@@ -52,12 +52,13 @@ mang quyền ADMIN; bốn nhân viên mang quyền STAFF. Guest nằm trong mư�
   Duyệt phiếu mới cộng tồn kho; seed không cộng trước. Tổng cộng 15 phiếu nhập.
 - 100 booking COMPLETED với chi tiết sân, snapshot giá và phiếu thu tiền sân.
 - Thêm 3 booking Trả sân đang thao tác được ở ngày chạy seed: hai PAID, một PENDING.
-  Tổng DB mới: 103 booking; 151 hóa đơn (150 PAID lịch sử và 1 POS DRAFT);
-  252 phiếu thu demo. Phiếu POS giữ snapshot hai chai nước và đã trừ kho đúng một lần.
-- 150 hóa đơn PAID: 100 checkout đặt sân, 50 bán hàng độc lập; 200 dòng bán hàng/dịch vụ.
+  Phiếu POS giữ snapshot hai chai nước và đã trừ kho đúng một lần.
+- Trước phần thống kê bổ sung, bộ nền có 105 booking và 165 hóa đơn gồm 162 PAID,
+  2 DRAFT và 1 CANCELLED. Trong đó, 150 hóa đơn lịch sử gồm 100 hóa đơn trả sân và
+  50 hóa đơn bán hàng độc lập.
 - 250 phiếu thu CASH/MANUAL giả lập, có actor và nhãn `[DEMO]`. Hóa đơn tiền sân
   tính cả phiếu thu theo booking và phần hàng/dịch vụ theo invoice, không thu tiền sân lần hai.
-- 3 chương trình mới `DEMO-OFF-1/2/3` ở trạng thái tắt: sản phẩm, tổng tiền sân, voucher.
+- 3 chương trình `KM-OFF-1/2/3` ở trạng thái tắt, gồm khuyến mãi sản phẩm, tổng tiền sân và voucher.
   Các chương trình cũ giữ trạng thái cũ; ba chương trình mới không áp dụng vào lịch sử mẫu.
 
 Ngày giao dịch trải trong 12 tháng gần nhất, kết thúc hôm qua, neo theo ngày đầu
@@ -90,13 +91,35 @@ reset mật khẩu, tồn kho, giá, ngày, trạng thái hoặc phục hồi b�
 Phần bổ sung v1.1 tạo ba phiếu nhập chờ duyệt nếu thiếu ngay cả khi bộ v1 đã cài;
 UUID từng phiếu cố định nên không tạo trùng hoặc reset phiếu đã duyệt/hủy.
 Hai lần nạp đồng thời được tuần tự hóa. Xung đột email/ID hoặc catalog mơ hồ làm
-rollback toàn bộ, không ghi đè tài khoản khác. Guest có sẵn được tái sử dụng, giữ
-nguyên mật khẩu; sản phẩm có sẵn giữ tồn ban đầu và được cộng/trừ đúng phần giao dịch mới.
+rollback toàn bộ. Sản phẩm có sẵn giữ tồn ban đầu và được cộng/trừ đúng phần giao dịch mới.
 Do đó số đếm chính xác ở trên dành cho DB mới, không phải DB đã có dữ liệu.
 
-Để kiểm tra một **DB demo mới riêng**, chạy `db/checks/verify-demo-seed.sql` bằng psql
-với `ON_ERROR_STOP=1`. Script chỉ đọc, kiểm tra số lượng, 12 tháng, đối chiếu tổng
-tiền/phiếu thu, tồn kho và tồn lịch sử. Không dùng kiểm tra số đếm này cho DB vận hành.
+Để kiểm tra một **DB demo riêng**, dùng `db/checks/verify-demo-seed.sql` sau khi nạp
+bộ demo nền. Script chỉ đọc đối chiếu số lượng, 12 tháng, tổng tiền, phiếu thu và tồn
+kho. Chạy `db/checks/verify-statistics-demo.sql` sau bộ thống kê bổ sung.
+
+### Dataseed thống kê theo kỳ
+
+`db/seeds/statistics-demo.sql` nạp số liệu vào **14 ngày gần nhất** gồm hôm nay,
+**8 tuần** và **12 tháng lịch gần nhất**, đủ bốn quý gần nhất. Các mốc dùng giờ
+Việt Nam. Mỗi ngày mẫu có một hóa đơn `PAID` và một phiếu nhập `RECEIVED`.
+Hóa đơn có thêm tiền sân khi tìm được khung đã kết thúc còn trống. Các khoản thu
+đều là phiếu tiền mặt mô phỏng. Lượng hàng nhập và bán trong từng bộ khớp nhau,
+nên tồn hiện tại giữ nguyên.
+
+Sau khi lấy code mới, chạy `docker compose up -d --build` để tự nạp bộ thống kê
+cả khi tạo volume mới lẫn khi dùng lại volume có bộ demo nền và schema hiện hành.
+Service `statistics-demo` chạy SQL rồi thoát. DB thiếu bộ demo nền sẽ được bỏ qua.
+Để xem kết quả hoặc chạy lại thủ công:
+
+```powershell
+docker compose logs statistics-demo
+docker compose run --rm statistics-demo
+```
+
+Chạy lại chỉ bổ sung các ngày còn thiếu và giữ nguyên các bản ghi đã tạo. Trong
+**Thống kê**, dùng **Từ ngày – Đến ngày** với cùng ngày hoặc khoảng thứ Hai đến
+Chủ nhật để xem ngày hoặc tuần. Chọn **Tháng** hoặc **Quý** để xem số liệu gộp.
 
 Trên Windows, có thể chạy test tự động trong container PostgreSQL QA riêng (tên
 phải bắt đầu bằng `bcm-demo-`, có user `bcm_admin`):
@@ -174,8 +197,9 @@ booking có POS DRAFT được giữ để nhân viên xử lý. Hoàn tất s�
 
 UUID có ngày chạy seed và số kịch bản, chỉ tạo một bộ mỗi ngày khi **chủ động nạp seed**.
 Chạy lại cùng ngày không đổi lịch, không trừ kho hoặc thu tiền lần nữa, không hồi sinh
-đơn hoàn tất/hết hạn. Không có tác vụ tự nạp thêm demo hằng ngày. Docker chỉ tự nạp
-trên volume mới; với volume cũ, sao lưu rồi chạy lại demo-seed.sql theo hướng dẫn trên.
+đơn hoàn tất/hết hạn. Docker tự nạp bộ demo nền và các đơn trả sân mẫu trên volume
+mới. Với volume cũ, sao lưu rồi chạy lại `demo-seed.sql` theo hướng dẫn trên để
+bổ sung bộ nền. Bộ thống kê được cập nhật riêng lúc khởi động Compose.
 
 Kiểm chứng bổ sung: seed PostgreSQL (lần đầu đồng thời, fingerprint khi chạy lại,
 giữ dữ liệu đã sửa) PASS; `web-admin/inventory-history.e2e.cjs` PASS với API giả lập;
