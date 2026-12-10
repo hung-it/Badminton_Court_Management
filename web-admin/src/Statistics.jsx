@@ -2,18 +2,68 @@ import {InlinePanel,MainSubArea,rowProps} from './MainSub.jsx';
 import React,{useEffect,useState,useRef} from 'react';
 const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(n||0);
 const types={TIME:'Tổng kết',IMPORT:'Phiếu nhập hàng',STAFF:'Nhân viên',CUSTOMER:'Khách hàng',PRODUCT:'Sản phẩm',COURT:'Tiền sân'};
+
+function makeQuery(form) {
+  const { type, period, year, fromYear, toYear, from, to, month, quarter, search } = form;
+  const params = new URLSearchParams({ type, period });
+  if (['IMPORT', 'STAFF', 'CUSTOMER'].includes(type)) params.set('search', search);
+  if (period === 'DATE') {
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+  } else if (period === 'YEARS') {
+    params.set('fromYear', fromYear);
+    params.set('toYear', toYear);
+  } else {
+    params.set('year', year);
+    const selectedPeriod = period === 'MONTH' ? month : period === 'QUARTER' ? quarter : '';
+    const yearNumber = Number(year);
+    if (selectedPeriod && Number.isInteger(yearNumber) && yearNumber >= 1 && yearNumber <= 9998) {
+      const monthCount = period === 'QUARTER' ? 3 : 1;
+      const firstMonth = (Number(selectedPeriod) - 1) * monthCount + 1;
+      const lastDay = new Date(0);
+      lastDay.setUTCFullYear(yearNumber, firstMonth + monthCount - 1, 0);
+      params.set(
+        'from',
+        `${String(year).padStart(4, '0')}-${String(firstMonth).padStart(2, '0')}-01`,
+      );
+      params.set('to', lastDay.toISOString().slice(0, 10));
+    }
+  }
+  return params.toString();
+}
+
+function displayReport(report, query) {
+  const params = new URLSearchParams(query);
+  const period = params.get('period');
+  const from = params.get('from');
+  if (from && (period === 'MONTH' || period === 'QUARTER')) {
+    const month = Number(from.slice(5, 7));
+    const year = Number(params.get('year'));
+    const column = period === 'MONTH' ? `T${month}/${year}` : `Q${Math.ceil(month / 3)}/${year}`;
+    const index = report.columns.indexOf(column);
+    if (index !== -1) {
+      return {
+        ...report,
+        columns: [column],
+        totals: [report.totals[index]],
+        rows: report.rows.map((row) => ({ ...row, values: [row.values[index]] })),
+      };
+    }
+  }
+  return report;
+}
+
 export default function Statistics({api,initialYear}){
  const y=initialYear||new Date().getFullYear();
  const [refresh,setRefresh]=useState(0);
  const [overview,setOverview]=useState(false),requested=useRef(false);
- const [form,setForm]=useState({type:'TIME',period:'MONTH',year:y,fromYear:y-2,toYear:y,from:'',to:'',search:''});
- const [query,setQuery]=useState(new URLSearchParams({type:'TIME',period:'MONTH',year:y,fromYear:y-2,toYear:y,search:''}).toString()),[data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState(null),[point,setPoint]=useState(null),[chart,setChart]=useState('bar'),[exporting,setExporting]=useState(false);
- useEffect(()=>{let active=true;setBusy(true);setError('');setData(null);setSelected(null);setOverview(false);setPoint(null);api('/analytics/statistics/matrix?'+query).then(v=>{if(active){setData(v);setOverview(requested.current);requested.current=false}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)});return()=>{active=false}},[query,refresh]);
+ const [form,setForm]=useState({type:'TIME',period:'MONTH',year:y,fromYear:y-2,toYear:y,month:'',quarter:'',from:'',to:'',search:''});
+ const [query,setQuery]=useState(()=>makeQuery(form)),[data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState(null),[point,setPoint]=useState(null),[chart,setChart]=useState('bar'),[exporting,setExporting]=useState(false);
+ useEffect(()=>{let active=true;setBusy(true);setError('');setData(null);setSelected(null);setOverview(false);setPoint(null);api('/analytics/statistics/matrix?'+query).then(v=>{if(active){setData(displayReport(v, query));setOverview(requested.current);requested.current=false}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)});return()=>{active=false}},[query,refresh]);
 
  const change=(key,value)=>setForm(f=>({...f,[key]:value}));
- const makeQuery=f=>{const q=new URLSearchParams({...f,search:['IMPORT','STAFF','CUSTOMER'].includes(f.type)?f.search:''});if(!f.from)q.delete('from');if(!f.to)q.delete('to');return q.toString()};
  function selectType(type){const next={...form,type,period:form.period,search:''};setForm(next);setError('');requested.current=false;setOverview(false);setSelected(null);setPoint(null);setQuery(makeQuery(next));}
- function submit(e,show=false){e.preventDefault();if((form.type==='DATE'||form.period==='DATE')&&form.from&&form.to&&(Date.parse(form.to)-Date.parse(form.from))/86400000>=366){setError('Báo cáo theo ngày tối đa 366 ngày, tính cả ngày đầu và cuối');return;}if(form.from&&form.to&&form.from>form.to){setError('Từ ngày không được sau Đến ngày');return}if(form.period==='YEARS'&&(Number(form.fromYear)>Number(form.toYear)||form.toYear-form.fromYear>49)){setError('Khoảng năm tối đa 50 năm, từ năm không được sau đến năm');return}requested.current=show;const q=makeQuery(form);if(q===query){setOverview(show);if(!show){setSelected(null);setRefresh(v=>v+1)}}else setQuery(q)}
+ function submit(e,show=false){e.preventDefault();if(form.period==='DATE'&&form.from&&form.to&&(Date.parse(form.to)-Date.parse(form.from))/86400000>=366){setError('Báo cáo theo ngày tối đa 366 ngày, tính cả ngày đầu và cuối');return;}if(form.period==='DATE'&&form.from&&form.to&&form.from>form.to){setError('Từ ngày không được sau Đến ngày');return}if(form.period==='YEARS'&&(Number(form.fromYear)>Number(form.toYear)||form.toYear-form.fromYear>49)){setError('Khoảng năm tối đa 50 năm, từ năm không được sau đến năm');return}requested.current=show;const q=makeQuery(form);if(q===query){setOverview(show);if(!show){setSelected(null);setRefresh(v=>v+1)}}else setQuery(q)}
  async function exportExcel(){setExporting(true);setError('');try{const token=JSON.parse(sessionStorage.getItem('bcm-session'))?.accessToken;const r=await fetch('/api/analytics/statistics/excel?'+query,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('Không xuất được Excel');const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download='BCM-'+data.type+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){setError(e.message)}finally{setExporting(false)}}
  const detail = overview ? null : data?.rows.find((row) => row.id === selected);
  const profit = data?.type === 'TIME' ? data.rows.find((row) => row.id === 'Chênh lệch') : null;
@@ -37,7 +87,52 @@ export default function Statistics({api,initialYear}){
  <form className="toolbar stat-filters" onSubmit={submit}>
  {<label className="field">Kỳ thống kê<select aria-label="Kỳ thống kê" value={form.period} onChange={e=>change('period',e.target.value)}>{[...[['DATE','Từ ngày – Đến ngày']],['MONTH','Tháng'],['QUARTER','Quý'],['YEAR','Năm'],['YEARS','Các năm']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
  {form.period!=='DATE'&&(yearly?<>{['fromYear','toYear'].map((k,i)=><label className="field" key={k}>{i?'Đến năm':'Từ năm'}<input required type="number" min="1" max="9998" value={form[k]} onChange={e=>change(k,e.target.value)}/></label>)}</>:<label className="field">Năm<input required type="number" min="1" max="9998" value={form.year} onChange={e=>change('year',e.target.value)}/></label>)}
- {['from','to'].map((k,i)=><label className="field" key={k}>{i?'Đến ngày':'Từ ngày'}<input aria-label={i?'Đến ngày':'Từ ngày'} type="date" value={form[k]} onChange={e=>change(k,e.target.value)}/></label>)}
+ {form.period === 'MONTH' && (
+   <label className="field">
+     Tháng
+     <select
+       aria-label="Tháng"
+       value={form.month}
+       onChange={(e) => change('month', e.target.value)}
+     >
+       <option value="">Tất cả các tháng</option>
+       {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+         <option key={month} value={month}>
+           Tháng {month}
+         </option>
+       ))}
+     </select>
+   </label>
+ )}
+ {form.period === 'QUARTER' && (
+   <label className="field">
+     Quý
+     <select
+       aria-label="Quý"
+       value={form.quarter}
+       onChange={(e) => change('quarter', e.target.value)}
+     >
+       <option value="">Tất cả các quý</option>
+       {[1, 2, 3, 4].map((quarter) => (
+         <option key={quarter} value={quarter}>
+           Quý {quarter}
+         </option>
+       ))}
+     </select>
+   </label>
+ )}
+ {form.period === 'DATE' &&
+   ['from', 'to'].map((k, i) => (
+     <label className="field" key={k}>
+       {i ? 'Đến ngày' : 'Từ ngày'}
+       <input
+         aria-label={i ? 'Đến ngày' : 'Từ ngày'}
+         type="date"
+         value={form[k]}
+         onChange={(e) => change(k, e.target.value)}
+       />
+     </label>
+   ))}
  {['IMPORT','STAFF','CUSTOMER'].includes(form.type)&&<><label className="field">{form.type==='STAFF'?'Mã nhân viên':form.type==='CUSTOMER'?'Mã khách hàng':'Mã phiếu'}<input aria-label={form.type==='STAFF'?'Mã nhân viên':form.type==='CUSTOMER'?'Mã khách hàng':'Mã phiếu'} placeholder={form.type==='STAFF'?'8 ký tự hoặc UUID đầy đủ':undefined} value={form.search} onChange={e=>change('search',e.target.value)}/></label>{form.type==='IMPORT'&&<label className="field">Trạng thái<select disabled><option>Đã nhận (RECEIVED)</option></select></label>}</>}
  <button className="primary" disabled={busy}>Tìm kiếm</button><button type="button" className="secondary" disabled={busy||!data} aria-pressed={overview} onClick={()=>{setPoint(null);if(overview)setOverview(false);else submit({preventDefault(){}},true)}}>Xem thống kê</button></form>
  {error&&<p role="alert" className="alert error">{error}</p>}{busy?<p role="status">Đang tải thống kê…</p>:data&&<><div className="stats stat-cards">{(data.type==='TIME'?data.rows.map(r=>[r.label,r.total]):[[data.type==='IMPORT'?'Tổng chi phí nhập hàng':data.type==='PRODUCT'?'Tổng giá trị sản phẩm':data.type==='COURT'?'Tổng tiền sân':'Tổng doanh thu hóa đơn',data.total]]).map(([label,value])=><div key={label}><span>{label}</span><strong>{money(value)}</strong></div>)}</div>

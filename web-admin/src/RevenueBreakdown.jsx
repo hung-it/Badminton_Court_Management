@@ -4,10 +4,26 @@ const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',ma
 const number=n=>new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(n||0);
 const date=d=>new Date(d+'T00:00:00').toLocaleDateString('vi-VN');
 const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-function range(key){const end=new Date(),start=new Date(end);if(key==='7')start.setDate(start.getDate()-6);if(key==='30')start.setDate(start.getDate()-29);if(key==='month')start.setDate(1);if(key==='year'){start.setMonth(0);start.setDate(1)}return {from:localDate(start),to:localDate(end)}}
+function range(key) {
+  const end = new Date(),
+    start = new Date(end);
+  if (key === '7') start.setDate(start.getDate() - 6);
+  if (key === '30') start.setDate(start.getDate() - 29);
+  if (key === 'month') start.setDate(1);
+  if (key === 'quarter') {
+    start.setDate(1);
+    start.setMonth(Math.floor(start.getMonth() / 3) * 3);
+  }
+  if (key === 'year') {
+    start.setMonth(0);
+    start.setDate(1);
+  }
+  return { from: localDate(start), to: localDate(end) };
+}
 const colors=['#174d3a','#47a785','#9bc8ae','#d8a653'];
 export default function RevenueBreakdown({api}){
  const [form,setForm]=useState(()=>range('month')),[applied,setApplied]=useState(()=>range('month'));
+ const [activeQuick, setActiveQuick] = useState('month');
  const [data,setData]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[refresh,setRefresh]=useState(0),[compare,setCompare]=useState(true),[hover,setHover]=useState({});
  const apiRef=useRef(api);apiRef.current=api;
  useEffect(()=>{
@@ -24,9 +40,58 @@ export default function RevenueBreakdown({api}){
  return <section className="revenue-dashboard" aria-label="Dashboard doanh thu">
   <header className="rd-heading"><div><h1>Tổng quan doanh thu</h1><p>Theo dõi doanh thu hóa đơn và hiệu quả kinh doanh.</p></div></header>
   <form className="rd-filters" onSubmit={submit}>
-   <label className="field">Từ ngày<input aria-label="Từ ngày" required type="date" value={form.from} onChange={e=>setForm({...form,from:e.target.value})}/></label>
-   <label className="field">Đến ngày<input aria-label="Đến ngày" required type="date" value={form.to} onChange={e=>setForm({...form,to:e.target.value})}/></label>
-   <div className="rd-quick" role="group" aria-label="Chọn nhanh khoảng ngày">{[['today','Hôm nay'],['7','7 ngày'],['30','30 ngày'],['month','Tháng này'],['year','Năm nay']].map(([key,label])=>{const r=range(key);return <button key={key} type="button" aria-pressed={form.from===r.from&&form.to===r.to} onClick={()=>{setForm(r);setApplied({...r})}}>{label}</button>})}</div>
+   <label className="field">
+     Từ ngày
+     <input
+       aria-label="Từ ngày"
+       required
+       type="date"
+       value={form.from}
+       onChange={(e) => {
+         setActiveQuick(null);
+         setForm({ ...form, from: e.target.value });
+       }}
+     />
+   </label>
+   <label className="field">
+     Đến ngày
+     <input
+       aria-label="Đến ngày"
+       required
+       type="date"
+       value={form.to}
+       onChange={(e) => {
+         setActiveQuick(null);
+         setForm({ ...form, to: e.target.value });
+       }}
+     />
+   </label>
+   <div className="rd-quick" role="group" aria-label="Chọn nhanh khoảng ngày">
+     {[
+       ['today', 'Hôm nay'],
+       ['7', '7 ngày'],
+       ['30', '30 ngày'],
+       ['month', 'Tháng này'],
+       ['quarter', 'Quý này'],
+       ['year', 'Năm nay'],
+     ].map(([key, label]) => {
+       return (
+         <button
+           key={key}
+           type="button"
+           aria-pressed={activeQuick === key}
+           onClick={() => {
+             const next = range(key);
+             setActiveQuick(key);
+             setForm(next);
+             setApplied(next);
+           }}
+         >
+           {label}
+         </button>
+       );
+     })}
+   </div>
    <button className="primary" disabled={busy}>Xem doanh thu</button>
   </form>
   {error&&<p role="alert" className="alert error">{error}</p>}
