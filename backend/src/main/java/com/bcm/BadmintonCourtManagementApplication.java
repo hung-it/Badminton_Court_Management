@@ -5,16 +5,19 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 /**
- * Main Application Class
- * Badminton Court Management System
+ * Lớp khởi động ứng dụng
+ * Hệ thống quản lý sân cầu lông
  *
  * @SpringBootApplication = @Configuration + @EnableAutoConfiguration + @ComponentScan
- * @EnableJpaAuditing = Enable JPA Auditing (created_at, updated_at auto-populate)
+ * @EnableJpaAuditing = Bật JPA Auditing để tự điền created_at và updated_at
  */
 @SpringBootApplication
 @EnableJpaAuditing
 public class BadmintonCourtManagementApplication {
 
+    /**
+     * Chạy ứng dụng backend và để Spring Boot khởi tạo toàn bộ cấu hình, bean và máy chủ HTTP.
+     */
     public static void main(String[] args) {
         SpringApplication.run(BadmintonCourtManagementApplication.class, args);
 

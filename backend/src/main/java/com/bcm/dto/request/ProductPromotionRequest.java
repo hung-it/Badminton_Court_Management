@@ -5,6 +5,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Thông tin cấu hình chương trình khuyến mãi sản phẩm và các quy tắc áp dụng cho đơn hàng.
+ */
 public record ProductPromotionRequest(
         @NotBlank @Size(max = 255) String name,
         @NotNull UUID productId,

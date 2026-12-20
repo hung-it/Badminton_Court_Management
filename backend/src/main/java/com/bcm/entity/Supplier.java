@@ -9,6 +9,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+/**
+ * Ánh xạ đối tác cung cấp hàng. Phiếu nhập dùng khóa của hồ sơ này để lưu nguồn hàng.
+ */
 @Entity
 @Table(name = "suppliers")
 @Data

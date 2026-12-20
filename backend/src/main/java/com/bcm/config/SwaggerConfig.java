@@ -14,27 +14,30 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * SwaggerConfig - API Documentation Configuration
+ * SwaggerConfig - Cấu hình tài liệu API
  *
- * Swagger UI URL: http://localhost:8080/api/swagger-ui.html
- * OpenAPI JSON: http://localhost:8080/api/api-docs
+ * Địa chỉ Swagger UI: http://localhost:8080/api/swagger-ui.html
+ * OpenAPI dạng JSON: http://localhost:8080/api/api-docs
  *
- * Features:
- * - Interactive API testing
- * - JWT Bearer token authentication
- * - Request/Response examples
- * - Schema documentation
+ * Chức năng
+ * - Gọi thử API trực tiếp.
+ * - Xác thực bằng JWT Bearer.
+ * - Ví dụ yêu cầu và phản hồi.
+ * - Mô tả cấu trúc dữ liệu.
  */
 @Configuration
 public class SwaggerConfig {
 
+    /**
+     * Khai báo thông tin API và cấu hình Bearer token cho Swagger UI.
+     */
     @Bean
     public OpenAPI customOpenAPI() {
-        // Security scheme for JWT Bearer Token
+        // Cơ chế xác thực bằng JWT Bearer.
         final String securitySchemeName = "Bearer Authentication";
 
         return new OpenAPI()
-                // API Information
+                // Thông tin API
                 .info(new Info()
                         .title("Badminton Court Management API")
                         .version("1.0.0")
@@ -53,7 +56,7 @@ public class SwaggerConfig {
                                 .name("MIT License")
                                 .url("https://opensource.org/licenses/MIT")))
 
-                // Server Configuration
+                // Cấu hình máy chủ
                 .servers(List.of(
                         new Server()
                                 .url("http://localhost:8080/api")
@@ -63,7 +66,7 @@ public class SwaggerConfig {
                                 .description("Production Server (TODO)")
                 ))
 
-                // Security Configuration - JWT Bearer Token
+                // Cấu hình bảo mật bằng JWT Bearer.
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new Components()
                         .addSecuritySchemes(securitySchemeName,

@@ -12,14 +12,17 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Health Check Controller
- * Simple endpoint to verify API is running
+ * Controller kiểm tra trạng thái ứng dụng.
+ * Endpoint dùng để xác nhận API đang hoạt động.
  */
 @RestController
 @RequestMapping("/health")
 @Tag(name = "Health Check", description = "System health and status endpoints")
 public class HealthController {
 
+    /**
+     * Kiểm tra kết nối PostgreSQL và trả trạng thái sức khỏe của backend.
+     */
     @GetMapping
     @Operation(
         summary = "Check API Health",
@@ -36,6 +39,9 @@ public class HealthController {
         return ApiResponse.success("System is healthy", healthInfo);
     }
 
+    /**
+     * Trả phản hồi đơn giản để kiểm tra máy chủ HTTP đang nhận yêu cầu.
+     */
     @GetMapping("/ping")
     @Operation(
         summary = "Simple Ping",

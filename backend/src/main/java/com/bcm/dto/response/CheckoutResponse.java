@@ -9,6 +9,9 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Dữ liệu kết toán sân tại quầy, gồm hóa đơn, các khoản đã thu, số còn phải thu và trạng thái xử lý.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -32,10 +35,10 @@ public class CheckoutResponse {
     private BigDecimal courtDiscount;
     private BigDecimal productDiscount;
     private BigDecimal paidCourtAmount;
-    // Compatibility: amount to collect at this checkout, retained in replay responses.
+    // Giữ tương thích API bằng cách trả lại số tiền cần thu của lần kết toán khi yêu cầu được gửi lại.
     private BigDecimal amountDue;
     private BigDecimal collectedAmount;
-    // Outstanding after the returned operation; zero after a successful checkout.
+    // Số tiền còn phải thu sau thao tác vừa trả về. Bằng 0 sau khi kết toán thành công.
     private BigDecimal remainingDue;
     private boolean checkoutEligible;
     private String checkoutMessage;
@@ -43,18 +46,30 @@ public class CheckoutResponse {
     private String paymentMethod;
     private java.util.List<String> paymentMethods;
 
+    /**
+     * Đọc tiền sân qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public BigDecimal getCourtAmount() {
         return courtFee;
     }
 
+    /**
+     * Gán tiền sân qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public void setCourtAmount(BigDecimal courtAmount) {
         this.courtFee = courtAmount;
     }
 
+    /**
+     * Đọc tiền hàng qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public BigDecimal getProductAmount() {
         return productFee;
     }
 
+    /**
+     * Gán tiền hàng qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public void setProductAmount(BigDecimal productAmount) {
         this.productFee = productAmount;
     }

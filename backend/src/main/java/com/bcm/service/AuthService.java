@@ -30,10 +30,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Service for authentication operations
- * - User registration
- * - User login
- * - Token refresh
+ * Service xử lý xác thực.
+ * - Đăng ký tài khoản.
+ * - Đăng nhập.
+ * - Làm mới token.
  */
 @Service
 @RequiredArgsConstructor
@@ -48,9 +48,9 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
 
     /**
-     * Register a new user with CUSTOMER role by default
-     * @param request Registration details
-     * @return Login response with tokens
+     * Đăng ký tài khoản mới với vai trò CUSTOMER mặc định.
+     * @param request Thông tin đăng ký
+     * @return Phản hồi đăng nhập kèm token
      */
     @Transactional
     public LoginResponse register(RegisterRequest request) {
@@ -59,17 +59,17 @@ public class AuthService {
                 || "guest@bcm.com".equalsIgnoreCase(request.getEmail().strip())) {
             throw new BadRequestException("Reserved POS guest identity");
         }
-        // Check if email already exists
+        // Kiểm tra email đã tồn tại chưa.
         com.bcm.security.CredentialPolicy.requireNewPassword(request.getPassword());
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateResourceException("Email already registered");
         }
 
-        // Get CUSTOMER role
+        // Lấy vai trò CUSTOMER.
         Role customerRole = roleRepository.findByRoleName("CUSTOMER")
                 .orElseThrow(() -> new RuntimeException("CUSTOMER role not found. Please run data seeder."));
 
-        // Create new user
+        // Tạo tài khoản mới.
         User user = User.builder()
                 .email(request.getEmail())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
@@ -88,7 +88,7 @@ public class AuthService {
         customerRepository.saveAndFlush(customer);
         log.info("New user registered: {}", savedUser.getEmail());
 
-        // Generate tokens
+        // Sinh token.
         UserPrincipal principal = UserPrincipal.create(savedUser);
         String accessToken = jwtUtil.generateAccessToken(principal);
         String refreshToken = jwtUtil.generateRefreshToken(principal);
@@ -99,21 +99,21 @@ public class AuthService {
     }
 
     /**
-     * Authenticate user and generate tokens
-     * @param request Login credentials
-     * @return Login response with tokens
+     * Xác thực người dùng và sinh token.
+     * @param request Thông tin đăng nhập
+     * @return Phản hồi đăng nhập kèm token
      */
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
         request.setEmail(com.bcm.security.CredentialPolicy.email(request.getEmail()));
-        // Authenticate user
+        // Xác thực người dùng.
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
 
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
 
-        // Get user from database
+        // Đọc người dùng từ cơ sở dữ liệu.
         User user = userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
                 .orElseGet(() -> {
                     userRepository.findByEmail(request.getEmail()).ifPresent(u -> {
@@ -124,7 +124,7 @@ public class AuthService {
                     throw new ResourceNotFoundException("User not found");
                 });
 
-        // Generate tokens
+        // Sinh token.
         UserPrincipal principal = authentication.getPrincipal() instanceof UserPrincipal p
                 ? p : UserPrincipal.create(user);
         String accessToken = jwtUtil.generateAccessToken(principal);
@@ -138,15 +138,15 @@ public class AuthService {
     }
 
     /**
-     * Refresh access token using refresh token
-     * @param request Refresh token request
-     * @return Login response with new tokens
+     * Dùng refresh token để cấp access token mới.
+     * @param request Yêu cầu chứa refresh token
+     * @return Phản hồi đăng nhập kèm token mới
      */
     @Transactional(readOnly = true)
     public LoginResponse refreshToken(RefreshTokenRequest request) {
         String refreshToken = request.getRefreshToken();
 
-        // Validate refresh token
+        // Xác minh refresh token.
         if (!jwtUtil.validateToken(refreshToken) || !jwtUtil.isRefreshToken(refreshToken)) {
             throw new org.springframework.security.authentication.BadCredentialsException("Invalid or expired refresh token");
         }
@@ -160,7 +160,7 @@ public class AuthService {
         User user = userRepository.findById(userId).filter(u -> u.getDeletedAt() == null)
                 .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException("Account unavailable"));
 
-        // Generate new tokens
+        // Sinh token mới.
         UserPrincipal principal = UserPrincipal.create(user);
         if (!jwtUtil.validateToken(refreshToken, principal)) {
             throw new org.springframework.security.authentication.BadCredentialsException("Invalid or revoked refresh token");

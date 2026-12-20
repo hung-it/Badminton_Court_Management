@@ -22,7 +22,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
-/** Committed UUID-scoped fixtures in a dedicated PostgreSQL DB. No outer test transaction. */
+/** Dùng dữ liệu mẫu theo UUID đã commit trong PostgreSQL dành riêng. Không mở transaction test bao ngoài. */
 @SpringBootTest(properties={"booking.expiration-enabled=false", "booking.payment.enabled-methods=VNPAY"})
 @EnabledIfEnvironmentVariable(named="BCM_TEST_DB_URL",matches="jdbc:postgresql:.*")
 class BookingPromotionPostgresTest {
@@ -372,7 +372,7 @@ class BookingPromotionPostgresTest {
 }
 
 
-/** Pure clock regression; no Spring context, database or fixtures are needed. */
+/** Kiểm thử hồi quy riêng cho đồng hồ, không cần Spring context, cơ sở dữ liệu hay dữ liệu mẫu. */
 class BookingPromotionClockTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({

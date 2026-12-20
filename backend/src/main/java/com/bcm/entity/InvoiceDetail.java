@@ -12,6 +12,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Ánh xạ từng dòng hàng hóa hoặc dịch vụ của hóa đơn. Lưu giá và thông tin mặt hàng tại thời điểm giao dịch.
+ */
 @Entity
 @Table(name = "invoice_details")
 @EntityListeners(AuditingEntityListener.class)

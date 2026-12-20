@@ -7,6 +7,9 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Thuộc tính của sản phẩm hoặc dịch vụ được gửi khi thêm hoặc cập nhật danh mục bán hàng.
+ */
 public record ProductRequest(
         @NotNull UUID categoryId,
         @NotBlank @Size(max = 255) String name,

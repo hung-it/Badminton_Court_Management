@@ -10,10 +10,16 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
-/** VNPAY Payment Gateway 2.1.0: sorted, URL-encoded query fields; not a JSON signature. */
+/** Cổng thanh toán VNPAY 2.1.0 ký các tham số truy vấn đã sắp xếp và mã hóa URL, không ký JSON. */
 public final class VnPaySigner {
+    /**
+     * Hàm khởi tạo nội bộ dùng để giới hạn cách tạo đối tượng của lớp này.
+     */
     private VnPaySigner() { }
 
+    /**
+     * Tạo chuỗi ký theo tên tham số và cách mã hóa được cổng thanh toán quy định.
+     */
     public static String canonicalData(Map<String, String> fields) {
         return new TreeMap<>(fields).entrySet().stream()
                 .filter(e -> !e.getKey().equals("vnp_SecureHash") && !e.getKey().equals("vnp_SecureHashType"))
@@ -23,6 +29,9 @@ public final class VnPaySigner {
                 .collect(Collectors.joining("&"));
     }
 
+    /**
+     * Tạo chữ ký HMAC từ chuỗi tham số chuẩn hóa và khóa đã cấu hình.
+     */
     public static String sign(String secret, String canonicalData) {
         try {
             Mac mac = Mac.getInstance("HmacSHA512");

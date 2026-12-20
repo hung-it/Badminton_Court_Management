@@ -45,7 +45,7 @@ class VnPayIpnVerifierTest {
         sign(fields, config);
         var notification = verifier.verify(fields);
         assertThat(notification.providerSuccess()).isFalse();
-        // 09 is a rejected refund, not a failed payment. Refund/intermediate states never open payment retry.
+        // Mã 09 là hoàn tiền bị từ chối, khác với thanh toán thất bại. Trạng thái hoàn tiền hoặc trung gian không cho thử thanh toán lại.
         assertThat(notification.terminalFailure()).isEqualTo("02".equals(status));
     }
 

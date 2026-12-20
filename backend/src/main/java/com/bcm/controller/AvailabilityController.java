@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Nhận bộ lọc ngày hoặc sân, rồi trả lịch trống và thông tin giá để khách chọn lượt đặt.
+ */
 @RestController
 @RequestMapping("/availability")
 @RequiredArgsConstructor
@@ -26,6 +29,9 @@ public class AvailabilityController {
 
     private final AvailabilityService availabilityService;
 
+    /**
+     * Nhận ngày chơi hoặc bộ lọc để tra lịch trống và giá từ dịch vụ đặt sân.
+     */
     @GetMapping
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Get availability by date",

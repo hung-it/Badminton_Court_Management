@@ -3,19 +3,25 @@ package com.bcm.exception;
 /**
  * DuplicateResourceException
  *
- * Throw khi tạo resource bị trùng (email, booking slot, etc.)
+ * Ném khi tạo dữ liệu trùng, ví dụ email hoặc khung giờ đặt sân.
  *
- * Example:
+ * Ví dụ
  * if (userRepository.existsByEmail(email)) {
  *     throw new DuplicateResourceException("Email already exists: " + email);
  * }
  */
 public class DuplicateResourceException extends RuntimeException {
 
+    /**
+     * Khởi tạo ngoại lệ với thông tin mà bộ xử lý lỗi dùng để tạo phản hồi.
+     */
     public DuplicateResourceException(String message) {
         super(message);
     }
 
+    /**
+     * Khởi tạo ngoại lệ với thông tin mà bộ xử lý lỗi dùng để tạo phản hồi.
+     */
     public DuplicateResourceException(String resourceName, String fieldName, Object fieldValue) {
         super(String.format("%s already exists with %s: '%s'", resourceName, fieldName, fieldValue));
     }

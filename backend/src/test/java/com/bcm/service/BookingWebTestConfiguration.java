@@ -9,7 +9,7 @@ import java.util.List;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/** Authenticated request fixture only; intentionally does not resolve a customer or bypass the owner filter chain. */
+/** Chỉ tạo yêu cầu đã xác thực cho kiểm thử. Cố ý không xác định khách hàng hay bỏ qua chuỗi lọc quyền sở hữu. */
 @TestConfiguration
 public class BookingWebTestConfiguration {
     @Bean

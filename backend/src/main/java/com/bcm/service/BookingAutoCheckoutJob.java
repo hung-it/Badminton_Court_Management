@@ -11,31 +11,56 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
+/**
+ * Quét các lượt đã qua giờ chơi và đủ thời gian chờ để thử tự động kết toán.
+ */
 @Component
 @Slf4j
-@ConditionalOnProperty(name="booking.auto-checkout.enabled",havingValue="true",matchIfMissing=true)
+@ConditionalOnProperty(
+        name = "booking.auto-checkout.enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class BookingAutoCheckoutJob {
     private final BookingRepository bookings;
     private final CheckoutService checkout;
     private final Clock clock;
     private final Duration grace;
 
-    public BookingAutoCheckoutJob(BookingRepository bookings, CheckoutService checkout, Clock clock,
+    /**
+     * Nhận các thành phần phụ thuộc và cấu hình dùng cho nghiệp vụ của lớp.
+     */
+    public BookingAutoCheckoutJob(
+            BookingRepository bookings,
+            CheckoutService checkout,
+            Clock clock,
             @Value("${booking.auto-checkout.grace:PT3H}") Duration grace) {
-        if(grace.isNegative() || grace.isZero()) throw new IllegalArgumentException("Auto checkout grace must be positive");
-        this.bookings=bookings;this.checkout=checkout;this.clock=clock;this.grace=grace;
+        if (grace.isNegative() || grace.isZero())
+            throw new IllegalArgumentException("Auto checkout grace must be positive");
+        this.bookings = bookings;
+        this.checkout = checkout;
+        this.clock = clock;
+        this.grace = grace;
     }
 
-    @Scheduled(fixedDelayString="${booking.auto-checkout.interval:PT5M}",initialDelayString="${booking.auto-checkout.interval:PT5M}")
+    /**
+     * Tìm các lượt đã qua thời gian chờ và yêu cầu kết toán tự động theo từng lượt.
+     */
+    @Scheduled(
+            fixedDelayString = "${booking.auto-checkout.interval:PT5M}",
+            initialDelayString = "${booking.auto-checkout.interval:PT5M}")
     public void run() {
-        var cutoff=LocalDateTime.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh"))).minus(grace);
-        for(var id:bookings.findAutoCheckoutCandidates(cutoff)) {
+        var cutoff = LocalDateTime.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh"))).minus(grace);
+        for (var id : bookings.findAutoCheckoutCandidates(cutoff)) {
             try {
-                if(checkout.autoCheckout(id,grace)) log.info("Automatically completed prepaid booking {}",id);
-            } catch(com.bcm.exception.BadRequestException ex) {
-                log.warn("Auto checkout requires reconciliation for booking {}: {}",id,ex.getMessage());
-            } catch(Exception ex) {
-                log.error("Auto checkout failed for booking {}",id,ex);
+                if (checkout.autoCheckout(id, grace))
+                    log.info("Automatically completed prepaid booking {}", id);
+            } catch (com.bcm.exception.BadRequestException ex) {
+                log.warn(
+                        "Auto checkout requires reconciliation for booking {}: {}",
+                        id,
+                        ex.getMessage());
+            } catch (Exception ex) {
+                log.error("Auto checkout failed for booking {}", id, ex);
             }
         }
     }

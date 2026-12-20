@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Real PostgreSQL transactions over connection-local TEMP fixtures only. */
+/** Dùng transaction PostgreSQL thật với dữ liệu mẫu trong bảng TEMP riêng của kết nối. */
 @EnabledIfEnvironmentVariable(named="BCM_TEST_DB_URL",matches="jdbc:postgresql:.*")
 class CourtBatchPostgresTest {
     Connection connection;JdbcTemplate jdbc;CourtRepository courts;CourtBatchService batch;

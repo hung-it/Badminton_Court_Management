@@ -16,7 +16,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import static com.bcm.exception.PaymentNotificationException.Reason.*;
 
-/** Official PAY v2.1.0 IPN/Return wire verification. Return callers must never settle this result. */
+/** Xác minh dữ liệu IPN và Return theo PAY v2.1.0. Bên gọi Return không được dùng kết quả này để chốt thanh toán. */
 @Component
 public class VnPayIpnVerifier {
     private static final DateTimeFormatter PAY_DATE = DateTimeFormatter.ofPattern("uuuuMMddHHmmss")
@@ -24,11 +24,17 @@ public class VnPayIpnVerifier {
     private final BookingPaymentConfig config;
     private final Clock clock;
 
+    /**
+     * Nhận cấu hình terminal và bộ ký để đối chiếu tham số từ VNPay.
+     */
     public VnPayIpnVerifier(BookingPaymentConfig config, @Qualifier("bookingExpirationClock") Clock clock) {
         this.config = config;
         this.clock = clock;
     }
 
+    /**
+     * Kiểm tra chữ ký, mã terminal và dữ liệu kết quả trước khi tạo thông báo thanh toán nội bộ.
+     */
     public PaymentNotification verify(Map<String, String> parameters) {
         var settings = config.getVnpay();
         if (settings == null || settings.getHashSecret() == null || settings.getHashSecret().isBlank()
@@ -52,7 +58,7 @@ public class VnPayIpnVerifier {
         boolean success = "00".equals(response) && "00".equals(status);
         if (success && new BigDecimal(transaction).signum() <= 0) { throw error(INVALID_DATA); }
         LocalDateTime date = null;
-        // A successful receipt requires a provider date; never fabricate one from the clock.
+        // Giao dịch thành công phải có ngày do cổng thanh toán cung cấp. Không tự lấy thời gian hiện tại thay thế.
         String payDate = fields.get("vnp_PayDate");
         if(success && (payDate==null || payDate.isEmpty())) throw error(INVALID_DATA);
         if (payDate != null && !payDate.isEmpty()) {
@@ -66,6 +72,9 @@ public class VnPayIpnVerifier {
                 success, transaction, date, !success && "02".equals(status));
     }
 
+    /**
+     * Đọc trường bắt buộc trong IPN và báo lỗi nếu tham số bị thiếu hoặc không hợp lệ.
+     */
     private String required(Map<String, String> fields, String key, String pattern,
                             PaymentNotificationException.Reason reason) {
         String value = fields.get(key);
@@ -73,6 +82,9 @@ public class VnPayIpnVerifier {
         return value;
     }
 
+    /**
+     * Tạo lỗi phản hồi theo lý do kiểm tra IPN thất bại.
+     */
     private PaymentNotificationException error(PaymentNotificationException.Reason reason) {
         return new PaymentNotificationException(reason);
     }

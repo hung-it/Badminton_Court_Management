@@ -15,6 +15,9 @@ import java.math.*;
 import java.time.*;
 import java.util.*;
 
+/**
+ * Điều phối CRUD sân, khung giờ, danh mục và sản phẩm, gồm kiểm tra ràng buộc trước khi cập nhật hoặc xóa mềm.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -27,6 +30,9 @@ public class MasterDataService {
     private final JdbcTemplate jdbc;
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
 
+    /**
+     * Tìm và khóa danh mục khi thay đổi dữ liệu có liên quan đến sản phẩm.
+     */
     private Category lockedCategory(UUID id) {
         var c=categories.findForUpdate(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy danh mục"));
         entityManager.refresh(c);
@@ -34,46 +40,73 @@ public class MasterDataService {
         return c;
     }
 
+    /**
+     * Trả danh sách sân chưa xóa phục vụ quản trị.
+     */
     public List<Court> courts() {
         return courts.findByDeletedAtIsNullOrderByCourtCodeAsc();
     }
 
+    /**
+     * Trả danh sách các khung giờ sử dụng để tổ chức lịch sân.
+     */
     public List<TimeSlot> slots() {
         return slots.findByDeletedAtIsNullOrderByStartTimeAsc();
     }
 
+    /**
+     * Trả danh sách danh mục sản phẩm đang sử dụng.
+     */
     public List<Category> categories() {
         return categories.findByDeletedAtIsNullOrderByCategoryNameAsc();
     }
 
+    /**
+     * Trả danh sách hàng hóa và dịch vụ được quản lý.
+     */
     public List<Product> products() {
         return products.findByDeletedAtIsNullOrderByNameAsc().stream().map(productPrices::describe).toList();
     }
 
+    /**
+     * Tra cứu một sân theo mã lưu trữ.
+     */
     public Court court(UUID id) {
         return courts.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân"));
     }
 
+    /**
+     * Tra cứu một khung giờ theo mã lưu trữ.
+     */
     public TimeSlot slot(UUID id) {
         return slots.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ"));
     }
 
+    /**
+     * Tra cứu một danh mục theo mã lưu trữ.
+     */
     public Category category(UUID id) {
         return categories
                 .findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục"));
     }
 
+    /**
+     * Tra cứu một sản phẩm hoặc dịch vụ theo mã lưu trữ.
+     */
     public Product product(UUID id) {
         return products.findByIdAndDeletedAtIsNull(id).map(productPrices::describe)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
     }
 
+    /**
+     * Tạo hoặc cập nhật sân theo cơ sở, thông tin địa chỉ và quy tắc mã hoặc số sân.
+     */
     public Court saveCourt(UUID id, CourtRequest r) {
         if (r.basePrice().signum() <= 0) throw new BadRequestException("Giá sân phải lớn hơn 0");
-        // Serialize branch-aware allocation, including the globally unique business code.
+        // Cấp số theo chi nhánh tuần tự, bao gồm mã nghiệp vụ duy nhất trên toàn hệ thống.
         if (r.branchId() != null) jdbc.execute("SELECT pg_advisory_xact_lock(20261117, 1)");
         Court c = id == null ? new Court() : courts.findAllForBookingWithLock(List.of(id)).stream()
             .filter(v->v.getDeletedAt()==null).findFirst().orElseThrow(()->new ResourceNotFoundException("Không tìm thấy sân"));
@@ -100,7 +133,7 @@ public class MasterDataService {
             c.setDistrict((String) branch.get(0).get("district"));
             c.setAddress((String) branch.get(0).get("address"));
         } else {
-            // Compatibility for callers managing existing unassigned legacy courts.
+            // Giữ tương thích với bên gọi đang quản lý sân cũ chưa được gán chi nhánh.
             if (courts.existsByCourtCodeAndIdNot(r.courtNumber(), id == null ? new UUID(0, 0) : id))
                 throw new DuplicateResourceException("Số sân đã được sử dụng");
             c.setCourtCode(r.courtNumber());
@@ -115,11 +148,14 @@ public class MasterDataService {
         return courts.saveAndFlush(c);
     }
 
+    /**
+     * Kiểm tra thông tin địa chỉ sân nhất quán với cơ sở đã chọn.
+     */
     void validateCourtAddress(String district, String address) {
         if (address == null || address.isBlank()) return;
         if (district == null || district.isBlank())
             throw new BadRequestException("Vui lòng nhập quận / huyện cho địa chỉ sân");
-        // Check explicit comma-separated district components, never infer from a street/name.
+        // Chỉ đối chiếu quận từ từng phần địa chỉ phân cách bằng dấu phẩy, không suy đoán từ tên hay đường.
         var known = Set.of("1", "3", "5", "7", "bình thạnh", "tân bình", "gò vấp");
         String expected = district.toLowerCase(Locale.ROOT).replaceFirst("^quận\\s+", "").strip();
         for (String part : address.split("[,;]")) {
@@ -132,6 +168,9 @@ public class MasterDataService {
         }
     }
 
+    /**
+     * Kiểm tra có lượt đặt đang sử dụng sân trước khi đổi trạng thái hoặc xóa sân.
+     */
     private boolean activeCourtBooking(UUID id) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject(
@@ -142,6 +181,9 @@ public class MasterDataService {
                         id));
     }
 
+    /**
+     * Kiểm tra có chi tiết lượt đặt đang tham chiếu tới khung giờ hay không.
+     */
     private boolean slotReferenced(UUID id) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject(
@@ -150,6 +192,9 @@ public class MasterDataService {
                         id));
     }
 
+    /**
+     * Xóa mềm sân sau khi kiểm tra các lịch liên quan theo transaction quản trị.
+     */
     public void deleteCourt(UUID id) {
         Court c = courts.findAllForBookingWithLock(List.of(id)).stream()
                 .filter(v -> v.getDeletedAt() == null).findFirst()
@@ -160,8 +205,11 @@ public class MasterDataService {
         courts.saveAndFlush(c);
     }
 
+    /**
+     * Tạo hoặc cập nhật khung giờ, kiểm tra điều kiện thời gian và dữ liệu đã tham chiếu.
+     */
     public TimeSlot saveSlot(UUID id, TimeSlotRequest r) {
-        // Acquire before reference/overlap checks; never preload a stale managed TimeSlot.
+        // Lấy khóa trước khi kiểm tra tham chiếu và chồng lấn. Không nạp trước TimeSlot có thể đã cũ.
         TimeSlot s = id == null ? new TimeSlot() : lockedSlot(id);
         if (!r.startTime().isBefore(r.endTime()))
             throw new BadRequestException("Giờ bắt đầu phải trước giờ kết thúc");
@@ -198,6 +246,9 @@ public class MasterDataService {
         return slots.saveAndFlush(s);
     }
 
+    /**
+     * Xóa mềm khung giờ sau khi kiểm tra ràng buộc với các lượt đặt.
+     */
     public void deleteSlot(UUID id) {
         TimeSlot s = lockedSlot(id);
         if (slotReferenced(id))
@@ -206,10 +257,16 @@ public class MasterDataService {
         slots.saveAndFlush(s);
     }
 
+    /**
+     * Lấy khóa cho khung giờ trước khi thay đổi dữ liệu.
+     */
     private TimeSlot lockedSlot(UUID id) {
         return slots.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khung giờ"));
     }
 
+    /**
+     * Tạo hoặc cập nhật danh mục sau khi kiểm tra tính hợp lệ và trùng tên.
+     */
     public Category saveCategory(UUID id, CategoryRequest r) {
         if (categories.existsByCategoryNameIgnoreCaseAndDeletedAtIsNullAndIdNot(
                 r.categoryName().strip(), id == null ? new UUID(0, 0) : id))
@@ -219,6 +276,9 @@ public class MasterDataService {
         return categories.saveAndFlush(c);
     }
 
+    /**
+     * Xóa mềm danh mục sau khi kiểm tra các sản phẩm liên quan.
+     */
     public void deleteCategory(UUID id) {
         Category c = lockedCategory(id);
         if (products.existsByCategoryIdAndDeletedAtIsNull(id))
@@ -228,6 +288,9 @@ public class MasterDataService {
         categories.saveAndFlush(c);
     }
 
+    /**
+     * Tạo hoặc cập nhật danh mục hàng hóa, dịch vụ, số lượng và thông tin giá.
+     */
     public Product saveProduct(UUID id, ProductRequest r) {
         lockedCategory(r.categoryId());
         if (r.type() == ProductType.SERVICE && r.stockQuantity() != 0)
@@ -264,12 +327,18 @@ public class MasterDataService {
         return products.saveAndFlush(p);
     }
 
+    /**
+     * Xóa mềm sản phẩm theo điều kiện sử dụng trong dữ liệu nghiệp vụ.
+     */
     public void deleteProduct(UUID id) {
         Product p = product(id);
         p.softDelete();
         products.saveAndFlush(p);
     }
 
+    /**
+     * Tính báo giá tiền sân từ sân, khung giờ và các quy tắc đang áp dụng.
+     */
     public Map<String, Object> quote(UUID courtId, UUID slotId) {
         Court c = court(courtId);
         TimeSlot s = slot(slotId);

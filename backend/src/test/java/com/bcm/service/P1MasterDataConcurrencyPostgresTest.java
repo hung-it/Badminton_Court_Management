@@ -113,7 +113,7 @@ class P1MasterDataConcurrencyPostgresTest {
     }
     void assertNoBooking() {assertThat(jdbc.queryForObject("SELECT count(*) FROM bookings WHERE customer_id=?",Integer.class,owner)).isZero();}
 
-    /** Independent committed transactions; the second must actually wait for a PostgreSQL row lock. */
+    /** Hai transaction độc lập có commit. Transaction thứ hai phải thực sự chờ khóa hàng PostgreSQL. */
     Throwable heldRace(Runnable first,Runnable second) throws Exception {
         var pool=Executors.newFixedThreadPool(2);var held=new CountDownLatch(1);var release=new CountDownLatch(1);
         try {

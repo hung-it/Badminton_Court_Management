@@ -1,15 +1,17 @@
--- Idempotent branch and court status separation upgrade
+-- Tách trạng thái chi nhánh và sân, có thể chạy lại.
 BEGIN;
--- Ensure branches has active boolean column
+-- Bảo đảm bảng branches có cột active kiểu boolean.
 ALTER TABLE branches ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 
--- Migrate any legacy CLOSED court to MAINTENANCE since CLOSED now belongs exclusively to branch level
+-- Đổi sân cũ CLOSED sang MAINTENANCE vì CLOSED hiện chỉ dùng ở cấp chi nhánh.
 UPDATE courts SET status = 'MAINTENANCE' WHERE status = 'CLOSED';
 
--- Validate runtime invariant
-DO $$ BEGIN
+-- Kiểm tra quy tắc trạng thái khi vận hành.
+DO $$
+BEGIN
     IF EXISTS (SELECT 1 FROM courts WHERE status NOT IN ('AVAILABLE', 'MAINTENANCE')) THEN
         RAISE EXCEPTION 'Courts must only be AVAILABLE or MAINTENANCE';
     END IF;
-END $$;
+END
+$$;
 COMMIT;

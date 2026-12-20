@@ -58,7 +58,7 @@ class JwtAuthenticationFilterTest {
 
         filter.doFilter(request, response, filterChain);
 
-        // Refresh token must NOT be accepted in Authorization header
+        // Header Authorization phải từ chối refresh token.
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         assertThat(response.getStatus()).isEqualTo(401);
         verifyNoInteractions(filterChain);

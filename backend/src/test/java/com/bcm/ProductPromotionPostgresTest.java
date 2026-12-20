@@ -5,7 +5,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Runs the same behavior suite against a separately migrated PostgreSQL database. */
+/** Chạy cùng bộ kiểm thử nghiệp vụ trên một PostgreSQL riêng đã áp dụng migration. */
 @EnabledIfEnvironmentVariable(named="BCM_PROMOTION_TEST_DB_URL", matches="jdbc:postgresql:.*")
 @ActiveProfiles(value="promotion-postgres", inheritProfiles=false)
 class ProductPromotionPostgresTest extends ProductPromotionIntegrationTest {
@@ -44,7 +44,7 @@ class ProductPromotionPostgresTest extends ProductPromotionIntegrationTest {
         } finally {
             start.countDown();executor.shutdownNow();
             org.assertj.core.api.Assertions.assertThat(executor.awaitTermination(20,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            // This test commits worker transactions; the inherited test rollback cannot clean them.
+            // Bài này commit các transaction của luồng kiểm thử. Rollback của lớp cha không dọn được chúng.
             var walkIns=jdbc.queryForList("select distinct c.id from customers c join invoices i on i.customer_id=c.id join invoice_details d on d.invoice_id=i.id where c.user_id is null and d.product_id=?",java.util.UUID.class,product);
             jdbc.update("delete from payment_transactions where invoice_id in (select invoice_id from invoice_details where product_id=?)",product);
             jdbc.update("delete from invoices where id in (select invoice_id from invoice_details where product_id=?)",product);

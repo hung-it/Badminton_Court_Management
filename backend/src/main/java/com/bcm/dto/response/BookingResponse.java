@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Dữ liệu lượt đặt trả sau thao tác đặt sân hoặc xem chi tiết, gồm trạng thái, giá và các mốc giữ chỗ.
+ */
 @Getter
 @AllArgsConstructor
 public class BookingResponse {
@@ -20,6 +23,9 @@ public class BookingResponse {
     private final LocalDateTime expiresAt;
     private final List<Detail> details;
 
+    /**
+     * Thông tin một khung sân thuộc lượt đặt, có giá tại thời điểm đặt.
+     */
     @Getter
     @AllArgsConstructor
     @Schema(name = "BookingDetailResponse")

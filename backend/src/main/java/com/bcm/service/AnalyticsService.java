@@ -28,6 +28,9 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * Truy vấn và tổng hợp hóa đơn theo khoảng ngày. Chuẩn bị lịch sử, số liệu doanh thu và dữ liệu chi tiết để trả qua API.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -45,19 +48,34 @@ public class AnalyticsService {
     private final com.bcm.repository.PaymentTransactionRepository payments;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    /**
+     * Tìm hóa đơn theo kỳ, bộ lọc và trang yêu cầu. Các overload cung cấp giá trị mặc định cho cùng luồng tra cứu.
+     */
     public InvoiceReportResponse.History history(String period, LocalDate date, int page) {
         return history(period,date,page,null,null);
     }
 
+    /**
+     * Tìm hóa đơn theo kỳ, bộ lọc và trang yêu cầu. Các overload cung cấp giá trị mặc định cho cùng luồng tra cứu.
+     */
     public InvoiceReportResponse.History history(String period, LocalDate date, int page, LocalDate from, LocalDate to) {
         return history(period,date,page,from,to,"","");
     }
+    /**
+     * Tìm hóa đơn theo kỳ, bộ lọc và trang yêu cầu. Các overload cung cấp giá trị mặc định cho cùng luồng tra cứu.
+     */
     public InvoiceReportResponse.History history(String period,LocalDate date,int page,LocalDate from,LocalDate to,String search,String method) {
         return history(period,date,page,from,to,search,method,null);
     }
+    /**
+     * Tìm hóa đơn theo kỳ, bộ lọc và trang yêu cầu. Các overload cung cấp giá trị mặc định cho cùng luồng tra cứu.
+     */
     public InvoiceReportResponse.History history(String period,LocalDate date,int page,LocalDate from,LocalDate to,String search,String method,UUID customerId) {
         return history(period,date,page,from,to,search,method,customerId,"");
     }
+    /**
+     * Tìm hóa đơn theo kỳ, bộ lọc và trang yêu cầu. Các overload cung cấp giá trị mặc định cho cùng luồng tra cứu.
+     */
     public InvoiceReportResponse.History history(String period,LocalDate date,int page,LocalDate from,LocalDate to,String search,String method,UUID customerId,String status) {
         if(!List.of("","CASH","VNPAY").contains(method)) throw new BadRequestException("Invalid payment method");
         if(status!=null && !status.isEmpty() && !List.of("PAID","DRAFT","CANCELLED","REFUNDED").contains(status.trim().toUpperCase(java.util.Locale.ROOT))) {
@@ -72,6 +90,9 @@ public class AnalyticsService {
         return new InvoiceReportResponse.History(result.stream().map(this::summary).toList(),page,result.getTotalPages(),result.getTotalElements());
     }
 
+    /**
+     * Đọc một hóa đơn cùng các dòng sân, mặt hàng và phiếu thu gắn với hóa đơn.
+     */
     public InvoiceReportResponse invoice(UUID id) {
         var invoice=invoiceRepository.findById(id).filter(i->i.getDeletedAt()==null)
             .orElseThrow(()->new ResourceNotFoundException("Không tìm thấy hóa đơn"));
@@ -112,6 +133,9 @@ public class AnalyticsService {
         return new InvoiceReportResponse(summary(invoice),items,courts,receipts,invoice.getCreatedBy(),invoice.getCreatedByUser(),creatorName);
     }
 
+    /**
+     * Chuẩn hóa một hóa đơn thành thông tin tóm tắt dùng trong danh sách báo cáo.
+     */
     private InvoiceReportResponse.Summary summary(Invoice i) {
         var customer=customers.findById(i.getCustomerId());
         String name=customer.map(Customer::getFullName).orElse("Khách vãng lai");
@@ -127,10 +151,16 @@ public class AnalyticsService {
             methods,i.getCustomerId(),phone,email);
     }
 
+    /**
+     * Tổng hợp doanh thu hóa đơn hợp lệ theo kỳ yêu cầu và chuẩn bị phản hồi cho giao diện.
+     */
     public RevenueReportResponse getRevenue(String period, LocalDate date) {
         return getRevenue(period,date,null,null);
     }
 
+    /**
+     * Tổng hợp doanh thu hóa đơn hợp lệ theo kỳ yêu cầu và chuẩn bị phản hồi cho giao diện.
+     */
     public RevenueReportResponse getRevenue(String period, LocalDate date, LocalDate from, LocalDate to) {
         DateRange range = resolveRange(period,date,from,to);
         String normalizedPeriod = from == null ? normalizePeriod(period) : "RANGE";
@@ -154,6 +184,9 @@ public class AnalyticsService {
                 .build();
     }
 
+    /**
+     * Chọn khoảng ngày thực tế từ bộ lọc kỳ hoặc khoảng ngày tùy chỉnh.
+     */
     private DateRange resolveRange(String period, LocalDate date, LocalDate from, LocalDate to) {
         if (from == null && to == null) return createDateRange(normalizePeriod(period),date == null ? LocalDate.now() : date);
         if (from == null || to == null) throw new BadRequestException("Vui lòng chọn đủ từ ngày và đến ngày");
@@ -162,6 +195,9 @@ public class AnalyticsService {
         return new DateRange(from,to.plusDays(1),to);
     }
 
+    /**
+     * Chuẩn hóa kiểu kỳ để dùng chung cho truy vấn báo cáo.
+     */
     private String normalizePeriod(String period) {
         String normalized = period == null ? "DAY" : period.trim().toUpperCase();
         if (!normalized.equals("DAY")
@@ -172,6 +208,9 @@ public class AnalyticsService {
         return normalized;
     }
 
+    /**
+     * Tạo khoảng bắt đầu và kết thúc phù hợp với kỳ thống kê.
+     */
     private DateRange createDateRange(String period, LocalDate date) {
         return switch (period) {
             case "WEEK" -> {
@@ -186,10 +225,16 @@ public class AnalyticsService {
         };
     }
 
+    /**
+     * Thay giá trị tổng hợp rỗng bằng số không để kết quả tính tiền nhất quán.
+     */
     private BigDecimal valueOrZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+    /**
+     * Khoảng thời gian truy vấn hóa đơn sau khi chuẩn hóa bộ lọc.
+     */
     private record DateRange(LocalDate from, LocalDate toExclusive, LocalDate toInclusive) {
     }
 }

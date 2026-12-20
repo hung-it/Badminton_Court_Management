@@ -33,7 +33,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Dedicated PostgreSQL/schema-original, committed fixtures, real service transactions and constraints. */
+/** Dùng PostgreSQL riêng với schema gốc, dữ liệu mẫu đã commit, transaction service và ràng buộc thật. */
 @SpringBootTest(properties = {
         "booking.payment.enabled-methods=VNPAY",
         "booking.payment.vnpay.tmn-code=TEST1234",
@@ -140,8 +140,8 @@ class PaymentCallbackPostgresTest {
     @ParameterizedTest
     @CsvSource({"VNPAY,360", "VNPAY,361"})
     void deadlineEqualityAndPastCannotSettle(PaymentMethod method, int seconds) throws Exception {
-        // Stale = far past the 5-minute in-flight window, so the lingering PENDING attempt no longer
-        // holds the booking; an even later verified receipt cannot settle it.
+        // Đã qua khoảng chờ 5 phút từ lâu nên giao dịch PENDING còn sót không còn
+        // giữ sân. Xác nhận thu tiền đã kiểm chứng đến muộn hơn cũng không chốt được lượt đặt.
         UUID id = attempt(method);
         jdbc.update("UPDATE bookings SET expires_at=? WHERE id=?", NOW.minusSeconds(seconds), booking);
         var before = payment(id); var beforeHeader = header();
@@ -155,7 +155,7 @@ class PaymentCallbackPostgresTest {
     @EnumSource(value = PaymentMethod.class, names = "VNPAY")
     void expiredBookingRemainsExpiredAndDetailsAreNotRecreated(PaymentMethod method) throws Exception {
         UUID id = attempt(method);
-        // Far past the in-flight window: the lingering PENDING attempt is stale, so the booking can expire.
+        // Đã qua khoảng chờ từ lâu. Giao dịch PENDING cũ không còn giữ sân nên lượt đặt có thể hết hạn.
         jdbc.update("UPDATE bookings SET expires_at=? WHERE id=?", NOW.minusMinutes(6), booking);
         assertThat(expiration.expireBooking(booking)).isTrue();
         send(method, id, "99");
@@ -168,9 +168,9 @@ class PaymentCallbackPostgresTest {
     @EnumSource(value = PaymentMethod.class, names = "VNPAY")
     void lateReceiptWithinInFlightWindowHoldsSlotAndSettles(PaymentMethod method) throws Exception {
         UUID id = attempt(method);
-        // Deadline passed a minute ago but still inside the 5-minute in-flight window: the expiry job
-        // must hold the slot, and a verified receipt that just arrived must settle the booking, so a
-        // paying customer is never left holding a rejected receipt.
+        // Đã quá hạn 1 phút nhưng vẫn trong khoảng chờ 5 phút. Tác vụ hết hạn
+        // phải tiếp tục giữ chỗ và xác nhận thu tiền vừa đến phải chốt được lượt đặt
+        // để khách đã trả tiền không bị từ chối.
         jdbc.update("UPDATE bookings SET expires_at=? WHERE id=?", NOW.minusMinutes(1), booking);
         assertThat(expiration.expireBooking(booking)).isFalse();
         send(method, id, "00");
@@ -232,8 +232,8 @@ class PaymentCallbackPostgresTest {
         jdbc.update("UPDATE payment_transactions SET status='FAILED',transaction_id=? WHERE id=?",
                 "14226112", other);
         var before = payment(id); var beforeHeader = header(); var otherBefore = payment(other);
-        // Test-only observation on the disposable DB: sequence changes survive transaction rollback.
-        // Proves Booking's SQL UPDATE happened before the real unique constraint aborted Payment's UPDATE.
+        // Chỉ dùng trong kiểm thử với DB tạm. Thay đổi sequence vẫn còn sau khi transaction rollback.
+        // Chứng minh SQL UPDATE của Booking chạy trước khi ràng buộc duy nhất thực sự chặn UPDATE của Payment.
         jdbc.execute("CREATE SEQUENCE phase5b_rollback_probe");
         jdbc.execute("CREATE FUNCTION phase5b_observe_paid() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
                 + "IF NEW.id = '" + booking + "'::uuid AND NEW.status = 'PAID' THEN PERFORM nextval('phase5b_rollback_probe'); END IF; "

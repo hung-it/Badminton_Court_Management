@@ -11,8 +11,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Role Entity - Represents user roles (ADMIN, STAFF, CUSTOMER)
- * Maps to roles table in database
+ * Thực thể Role biểu diễn các vai trò ADMIN, STAFF và CUSTOMER.
+ * Ánh xạ đến bảng roles trong cơ sở dữ liệu.
  */
 @Entity
 @Table(name = "roles")
@@ -40,10 +40,16 @@ public class Role {
     @Builder.Default
     private Set<User> users = new HashSet<>();
 
+    /**
+     * Tạo vai trò mới từ thông tin định danh và mô tả được cung cấp.
+     */
     public Role(String roleName) {
         this.roleName = roleName;
     }
 
+    /**
+     * Gán mốc thời gian kiểm toán khi thêm một vai trò.
+     */
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {

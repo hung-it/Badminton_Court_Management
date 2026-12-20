@@ -50,9 +50,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Dedicated PostgreSQL database initialized with the original db/migration.sql.
- * Deliberately no test transaction: assertions observe service commits/rollbacks from JDBC.
- * Cleanup only removes this test's UUID-scoped fixtures and committed bookings.
+ * Dùng PostgreSQL dành riêng cho kiểm thử, khởi tạo bằng db/migration.sql gốc.
+ * Cố ý chạy ngoài transaction của bài test để JDBC quan sát commit và rollback thực tế của service.
+ * Chỉ dọn dữ liệu mẫu theo UUID của bài này và các lượt đặt đã commit tương ứng.
  */
 @SpringBootTest(properties = "booking.hold-duration=PT7M")
 @AutoConfigureMockMvc
@@ -82,7 +82,7 @@ class BookingPostgresTest {
 
     private UUID userId;
     private UUID customerId;
-    // Lifecycle/concurrency regression fixture; real JWT ownership is covered separately.
+    // Dữ liệu kiểm thử hồi quy vòng đời và xử lý đồng thời. Kiểm tra quyền sở hữu qua JWT thực nằm ở ca riêng.
     @org.springframework.boot.test.mock.mockito.MockBean
     private com.bcm.security.CurrentCustomerService currentCustomer;
     private UUID courtId;
@@ -107,7 +107,7 @@ class BookingPostgresTest {
 
     @AfterEach
     void cleanup() {
-        // Details are removed by the original ON DELETE CASCADE on bookings.
+        // Chi tiết được xóa theo ràng buộc ON DELETE CASCADE gốc của bảng bookings.
         jdbc.update("DELETE FROM bookings WHERE customer_id = ?", customerId);
         jdbc.update("DELETE FROM courts WHERE id = ?", courtId);
         jdbc.update("DELETE FROM time_slots WHERE id = ?", slotId);
@@ -140,7 +140,7 @@ class BookingPostgresTest {
 
     @Test
     void roundsEachSnapshotHalfUpBeforeSummingAndCommitsAllDetails() {
-        // 10.05 * 1.10 = 11.055 -> 11.06; sum rounded details = 22.12, not 22.11.
+        // 10.05 * 1.10 = 11.055, làm tròn thành 11.06. Cộng các dòng đã làm tròn ra 22.12 thay vì 22.11.
         var response = service.createBooking(request(detail(DATE), detail(DATE.plusDays(1))));
         assertCounts(1, 2);
         assertThat(response.getCourtFee()).isEqualTo(new BigDecimal("22.12"));
@@ -229,8 +229,8 @@ class BookingPostgresTest {
     @Test
     void databaseFailureRollsBackHeaderAndOtherDetail() {
         var existing = service.createBooking(request(detail(DATE)));
-        // Bypass the service pre-check to exercise the real DB fallback, with no mocked repository.
-        // The header and first detail are flushed before the second detail violates uq_booking_slot.
+        // Bỏ qua bước kiểm tra sớm của service để kiểm tra ràng buộc DB thật, không giả lập repository.
+        // Bản ghi đặt sân và chi tiết đầu đã flush trước khi chi tiết thứ hai vi phạm uq_booking_slot.
         var failure = org.junit.jupiter.api.Assertions.assertThrows(DataIntegrityViolationException.class,
                 () -> new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
                     Booking header = new Booking();
@@ -285,12 +285,12 @@ class BookingPostgresTest {
     @Test
     void totalAtNumericBoundaryStoresAndJustAboveReturns400() {
         jdbc.update("UPDATE time_slots SET price_multiplier = 1.00 WHERE id = ?", slotId);
-        // Boundary: exactly NUMERIC(10,2) capacity must persist.
+        // Kiểm tra giá trị biên. Phải lưu được đúng mức tối đa của NUMERIC(10,2).
         jdbc.update("UPDATE courts SET base_price = 99999999.99 WHERE id = ?", courtId);
         var ok = service.createBooking(request(detail(DATE)));
         assertThat(ok.getCourtFee()).isEqualByComparingTo("99999999.99");
         assertCounts(1, 1);
-        // 100,000,000.00 total previously slipped past the service check and surfaced as a DB 500.
+        // Trước đây tổng 100,000,000.00 lọt qua kiểm tra của service rồi gây lỗi DB trả mã 500.
         jdbc.update("UPDATE courts SET base_price = 50000000.00 WHERE id = ?", courtId);
         assertThatThrownBy(() -> service.createBooking(request(detail(DATE), detail(DATE.plusDays(1)))))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("NUMERIC(10,2)");

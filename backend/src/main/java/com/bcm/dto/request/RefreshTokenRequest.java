@@ -7,7 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO for refresh token request
+ * DTO cho yêu cầu làm mới token.
  */
 @Data
 @NoArgsConstructor

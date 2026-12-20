@@ -4,9 +4,9 @@ import org.springframework.test.context.support.AbstractTestExecutionListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.List;
 import java.util.UUID;
-/** Temporarily retire shared templates while a test creates its own active catalog.
- * Runs outside the test transaction; restores only the rows it retired, even on failure.
- * Exclusion constraints remain enabled for every fixture insert/update. */
+/** Tạm ngừng các mẫu dùng chung khi bài test tạo danh mục hoạt động riêng.
+ * Chạy ngoài transaction của bài test. Chỉ khôi phục các hàng đã tạm ngừng, kể cả khi có lỗi.
+ * Ràng buộc loại trừ vẫn được bật khi thêm hoặc cập nhật dữ liệu mẫu. */
 public class SlotFixtureIsolation extends AbstractTestExecutionListener {
  private static final String KEY=SlotFixtureIsolation.class.getName();
  @Override public int getOrder(){return 1000;}

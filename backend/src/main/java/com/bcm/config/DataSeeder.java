@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Set;
 
 /**
- * Data seeder to initialize database with default roles, admin user, and guest customer
- * Runs automatically on application startup
+ * Khởi tạo dữ liệu mặc định gồm vai trò, tài khoản quản trị và khách vãng lai.
+ * Tự chạy khi ứng dụng khởi động.
  */
 @Component
 @org.springframework.core.annotation.Order(0)
@@ -29,6 +29,9 @@ public class DataSeeder implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    /**
+     * Chạy các bước seed mặc định khi ứng dụng khởi động với cấu hình cho phép.
+     */
     @Override
     @Transactional
     public void run(String... args) {
@@ -37,7 +40,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Seed default roles: ADMIN, STAFF, CUSTOMER
+     * Khởi tạo các vai trò mặc định ADMIN, STAFF và CUSTOMER.
      */
     private void seedRoles() {
         if (roleRepository.count() == 0) {
@@ -66,9 +69,9 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Seed default admin user
+     * Khởi tạo tài khoản quản trị mặc định.
      * Email: admin@bcm.com
-     * Password: admin123
+     * Mật khẩu: admin123
      */
     private void seedAdminUser() {
         String adminEmail = "admin@bcm.com";

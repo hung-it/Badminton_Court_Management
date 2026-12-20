@@ -40,9 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Uses the Phase 1 PostgreSQL test database contract: BCM_TEST_DB_URL,
- * BCM_TEST_DB_USERNAME and BCM_TEST_DB_PASSWORD, with db/migration.sql already applied.
- * Fixtures roll back; availability never deletes details, including expired ones.
+ * Dùng PostgreSQL kiểm thử theo cấu hình giai đoạn 1 gồm BCM_TEST_DB_URL,
+ * BCM_TEST_DB_USERNAME và BCM_TEST_DB_PASSWORD, sau khi đã chạy db/migration.sql.
+ * Dữ liệu mẫu được rollback. Luồng xem sân trống không xóa chi tiết, kể cả lượt đã hết hạn.
  */
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @AutoConfigureMockMvc
@@ -86,8 +86,8 @@ class AvailabilityPostgresTest {
 
     @BeforeEach
     void fixtures() {
-        // This test transaction rolls back. Exclude bootstrap catalog rows from assertions
-        // about this scenario's exact eligible court count; retain all original data.
+        // Transaction của bài test sẽ rollback. Loại các bản ghi danh mục có sẵn khỏi phép kiểm tra
+        // số sân đủ điều kiện của ca này và giữ nguyên toàn bộ dữ liệu gốc.
         jdbc.update("UPDATE courts SET status='CLOSED' WHERE status='AVAILABLE'");
         UUID userId = UUID.randomUUID();
         customerId = UUID.randomUUID();
@@ -290,7 +290,7 @@ class AvailabilityPostgresTest {
         insertDetail(courtId, slotId, DATE, BookingStatus.EXPIRED);
         for (int i = 0; i < 20; i++) {
             insertCourt(1000 + i, "AVAILABLE", null);
-            // Grow valid, non-overlapping master templates (the integrated schema rejects duplicates).
+            // Thêm các mẫu khung giờ hợp lệ, không chồng lấn vì schema tích hợp từ chối khung trùng.
             var start=java.time.LocalTime.of(3,0).plusMinutes(i*5L);
             insertSlot(start.toString()+":00",start.plusMinutes(5).toString()+":00");
         }

@@ -9,6 +9,9 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/**
+ * Kết quả tổng hợp doanh thu để trang báo cáo hiển thị các giá trị theo kỳ.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -31,18 +34,30 @@ public class RevenueReportResponse {
     @JsonProperty("discount_amount")
     private BigDecimal discountAmount;
 
+    /**
+     * Đọc tiền sân qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public BigDecimal getCourtAmount() {
         return courtFee;
     }
 
+    /**
+     * Gán tiền sân qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public void setCourtAmount(BigDecimal courtAmount) {
         this.courtFee = courtAmount;
     }
 
+    /**
+     * Đọc tiền hàng qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public BigDecimal getProductAmount() {
         return productFee;
     }
 
+    /**
+     * Gán tiền hàng qua tên trường tương thích của hợp đồng hiện tại.
+     */
     public void setProductAmount(BigDecimal productAmount) {
         this.productFee = productAmount;
     }

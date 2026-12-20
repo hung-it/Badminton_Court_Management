@@ -8,22 +8,22 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Repository for Role entity
+ * Repository của thực thể Role.
  */
 @Repository
 public interface RoleRepository extends JpaRepository<Role, UUID> {
 
     /**
-     * Find role by name
-     * @param roleName Role name (ADMIN, STAFF, CUSTOMER)
-     * @return Optional Role
+     * Tìm vai trò theo tên.
+     * @param roleName Tên vai trò (ADMIN, STAFF, CUSTOMER)
+     * @return Optional chứa vai trò nếu tìm thấy
      */
     Optional<Role> findByRoleName(String roleName);
 
     /**
-     * Check if role exists by name
-     * @param roleName Role name
-     * @return true if exists
+     * Kiểm tra vai trò có tồn tại theo tên.
+     * @param roleName Tên vai trò
+     * @return true nếu vai trò tồn tại
      */
     Boolean existsByRoleName(String roleName);
 }

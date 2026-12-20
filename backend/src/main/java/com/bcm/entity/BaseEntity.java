@@ -11,17 +11,17 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * BaseEntity - Abstract base class cho tất cả entities
+ * BaseEntity - Lớp cơ sở trừu tượng của các thực thể
  *
- * Cung cấp các fields chung:
- * - id (UUID): Primary key
- * - created_at: Thời gian tạo (auto-populate)
- * - updated_at: Thời gian cập nhật cuối (auto-update)
- * - deleted_at: Thời gian xóa mềm (soft delete)
+ * Cung cấp các trường dùng chung
+ * - id (UUID): Khóa chính
+ * - created_at: Thời điểm tạo, được điền tự động
+ * - updated_at: Thời điểm cập nhật cuối, được điền tự động
+ * - deleted_at: Thời điểm xóa mềm
  *
- * Cách dùng:
+ * Cách dùng
  * public class User extends BaseEntity {
- *     // Additional fields...
+ *     // Các trường bổ sung...
  * }
  */
 @Getter
@@ -31,8 +31,8 @@ import java.util.UUID;
 public abstract class BaseEntity {
 
     /**
-     * Primary Key - UUID
-     * Tự động generate khi tạo entity mới
+     * Khóa chính kiểu UUID.
+     * Tự sinh khi tạo thực thể mới.
      */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -40,32 +40,32 @@ public abstract class BaseEntity {
     private UUID id;
 
     /**
-     * Thời gian tạo
-     * Tự động set khi entity được persist lần đầu
+     * Thời điểm tạo.
+     * Tự điền khi lưu thực thể lần đầu.
      */
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     /**
-     * Thời gian cập nhật cuối
-     * Tự động update mỗi khi entity thay đổi
+     * Thời điểm cập nhật cuối.
+     * Tự điền khi thực thể thay đổi.
      */
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     /**
-     * Thời gian xóa mềm (Soft Delete)
-     * null = chưa xóa
-     * non-null = đã xóa
+     * Thời điểm xóa mềm.
+     * null là chưa xóa.
+     * Khác null là đã xóa.
      */
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
     /**
-     * Lifecycle callback - Trước khi persist
-     * Đảm bảo created_at và updated_at được set
+     * Callback vòng đời chạy trước khi lưu lần đầu.
+     * Bảo đảm created_at và updated_at có giá trị.
      */
     @PrePersist
     protected void onCreate() {
@@ -79,8 +79,8 @@ public abstract class BaseEntity {
     }
 
     /**
-     * Lifecycle callback - Trước khi update
-     * Tự động update updated_at
+     * Callback vòng đời chạy trước khi cập nhật.
+     * Tự cập nhật updated_at.
      */
     @PreUpdate
     protected void onUpdate() {
@@ -88,22 +88,22 @@ public abstract class BaseEntity {
     }
 
     /**
-     * Soft delete - Đánh dấu entity là đã xóa
-     * Không xóa khỏi database
+     * Xóa mềm bằng cách đánh dấu thực thể là đã xóa.
+     * Bản ghi vẫn được giữ trong cơ sở dữ liệu.
      */
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
     }
 
     /**
-     * Kiểm tra entity đã bị xóa mềm chưa
+     * Kiểm tra thực thể đã bị xóa mềm chưa.
      */
     public boolean isDeleted() {
         return this.deletedAt != null;
     }
 
     /**
-     * Restore entity đã xóa mềm
+     * Khôi phục thực thể đã xóa mềm.
      */
     public void restore() {
         this.deletedAt = null;

@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Ánh xạ cơ sở sân cầu lông, gồm tên, địa chỉ, quận huyện và trạng thái hoạt động.
+ */
 @Entity
 @Table(name = "branches")
 @Getter

@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Regression for the user-management business review. */
+/** Kiểm thử hồi quy cho đợt rà soát nghiệp vụ quản lý người dùng. */
 @SpringBootTest(properties={"booking.expiration-enabled=false","booking.auto-checkout.enabled=false"})
 @org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named="BCM_TEST_DB_URL",matches="jdbc:postgresql:.*")
@@ -88,7 +88,7 @@ class UserManagementBusinessPostgresTest {
   ExecutorService pool=Executors.newSingleThreadExecutor();
   try {
    new TransactionTemplate(transactions).executeWithoutResult(tx->{
-    // Interleaving point: these are the same managed objects loaded at the start of save().
+    // Điểm giao nhau của hai luồng. Đây là cùng các thực thể được quản lý đã nạp lúc bắt đầu save().
     em.find(Customer.class,customer);em.find(User.class,user).getRoles().size();
     try {
      pool.submit(()->{

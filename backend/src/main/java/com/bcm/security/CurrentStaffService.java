@@ -10,11 +10,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Resolves the staff profile of the authenticated user.
+ * Tìm hồ sơ nhân viên của người dùng đã xác thực.
  *
- * <p>The JWT principal carries {@code users.id}; {@code invoices.created_by} references
- * {@code staffs.id}. This service bridges the two so invoices record the cashier that
- * actually took the payment instead of trusting a client-supplied identifier.
+ * <p>Principal từ JWT chứa {@code users.id}, còn {@code invoices.created_by} tham chiếu
+ * đến {@code staffs.id}. Service ánh xạ hai ID để hóa đơn ghi đúng nhân viên
+ * thực tế thu tiền, thay vì dùng ID do client cung cấp.
  */
 @Service
 @RequiredArgsConstructor
@@ -22,6 +22,9 @@ public class CurrentStaffService {
 
     private final JdbcTemplate jdbc;
 
+    /**
+     * Lấy mã người dùng đã xác thực để dùng làm danh tính kiểm toán.
+     */
     public UUID requireUserId() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()
@@ -38,8 +41,8 @@ public class CurrentStaffService {
     }
 
     /**
-     * @return the {@code staffs.id} of the authenticated user, or empty when the account has
-     *         no active staff profile.
+     * @return {@code staffs.id} của người dùng đã xác thực, hoặc Optional rỗng khi tài khoản
+     *         không có hồ sơ nhân viên đang hoạt động.
      */
     @Transactional(readOnly = true)
     public Optional<UUID> currentStaffId() {
@@ -57,6 +60,9 @@ public class CurrentStaffService {
         return findStaffIdByUserId(userId);
     }
 
+    /**
+     * Tra cứu mã hồ sơ nhân viên đang hoạt động theo khóa của tài khoản.
+     */
     @Transactional(readOnly = true)
     public Optional<UUID> findStaffIdByUserId(UUID userId) {
         return jdbc.query(

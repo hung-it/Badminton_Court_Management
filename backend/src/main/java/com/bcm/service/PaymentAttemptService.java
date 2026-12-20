@@ -22,6 +22,9 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Tạo hoặc dùng lại lần thử thanh toán của lượt đặt và kiểm tra lại điều kiện trước khi gửi đến cổng.
+ */
 @Service
 public class PaymentAttemptService {
     private final BookingRepository bookings;
@@ -32,6 +35,9 @@ public class PaymentAttemptService {
     private final Validator validator;
     private final BookingPromotionService promotions;
 
+    /**
+     * Nhận các thành phần phụ thuộc và cấu hình dùng cho nghiệp vụ của lớp.
+     */
     public PaymentAttemptService(BookingRepository bookings, PaymentTransactionRepository payments,
                                  PaymentGatewayPreparation gateway,
                                  @Qualifier("bookingExpirationClock") Clock clock,
@@ -45,17 +51,26 @@ public class PaymentAttemptService {
         this.promotions = promotions;
     }
 
+    /**
+     * Tạo lần thử thanh toán mới sau khi xác thực chủ lượt và điều kiện thanh toán.
+     */
     @Transactional
     public PaymentAttemptResponse createAttempt(UUID bookingId, CreatePaymentAttemptRequest request) {
         return createOrReuse(bookingId, request, false, () -> { });
     }
 
+    /**
+     * Tạo hoặc dùng lại lần thử tương thích để xử lý trường hợp khách khởi tạo lại thanh toán.
+     */
     @Transactional
     public PaymentAttemptResponse createOrReuseAttempt(UUID bookingId, CreatePaymentAttemptRequest request,
                                                        Runnable validateConfiguration) {
         return createOrReuse(bookingId, request, true, validateConfiguration);
     }
 
+    /**
+     * Khóa lượt đặt, kiểm tra tiền và trạng thái, sau đó chọn lần thử cũ phù hợp hoặc lưu lần thử mới.
+     */
     private PaymentAttemptResponse createOrReuse(UUID bookingId, CreatePaymentAttemptRequest request, boolean reuse,
                                                 Runnable validateConfiguration) {
         if (bookingId == null || request == null) {
@@ -66,11 +81,11 @@ public class PaymentAttemptService {
             throw new BadRequestException("Valid payment method is required");
         }
         UUID trustedCustomerId = currentCustomer.requireCustomerId();
-        // Reuse the existing Booking row lock without changing expiration's query or lock order.
+        // Dùng lại khóa hàng Booking, giữ nguyên truy vấn và thứ tự khóa của luồng hết hạn.
         var booking = bookings.findByIdForExpiration(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
         requireOwner(booking, trustedCustomerId);
-        // Configuration validation is local only, before persistence and after ownership.
+        // Kiểm tra cấu hình tại chỗ sau khi xác nhận quyền sở hữu và trước khi lưu dữ liệu.
         requireEligible(booking);
         validateConfiguration.run();
         if (reuse) {
@@ -84,7 +99,7 @@ public class PaymentAttemptService {
                 return response(existing, booking);
             }
         }
-        // The Booking lock serializes competing payment attempts.
+        // Khóa Booking buộc các yêu cầu thanh toán cạnh tranh phải chạy tuần tự.
         if (payments.existsByBookingIdAndStatus(bookingId, PaymentStatus.PENDING)) {
             throw new DuplicateResourceException("A PENDING payment attempt already exists for this booking");
         }
@@ -94,16 +109,19 @@ public class PaymentAttemptService {
         payment.setStatus(PaymentStatus.PENDING);
         promotions.validatePayment(booking);
         payment.setAmount(booking.getFinalAmount());
-        // invoice, transaction ID and transaction date remain NULL; no gateway result exists yet.
+        // Hóa đơn, mã giao dịch và ngày giao dịch vẫn là NULL vì chưa có kết quả từ cổng thanh toán.
 
         payments.saveAndFlush(payment);
         return response(payment, booking);
     }
 
+    /**
+     * Kiểm tra lại trạng thái lần thử và lượt đặt ngay trước khi tạo thông tin thanh toán gửi khách.
+     */
     @Transactional
     public PaymentAttemptResponse recheckForInitiation(UUID attemptId) {
         UUID trustedCustomerId = currentCustomer.requireCustomerId();
-        // Read only the target ID before locking; load the payment's current state AFTER the Booking lock.
+        // Chỉ đọc ID đích trước khi khóa. Đọc trạng thái thanh toán hiện tại sau khi khóa Booking.
         UUID bookingId = payments.findBookingIdForInitiation(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking payment attempt not found"));
         var booking = bookings.findByIdForExpiration(bookingId)
@@ -118,12 +136,18 @@ public class PaymentAttemptService {
         return response(payment, booking);
     }
 
+    /**
+     * Từ chối yêu cầu nếu lượt đặt không thuộc hồ sơ khách đã xác thực.
+     */
     private void requireOwner(Booking booking, UUID trustedCustomerId) {
         if (!booking.getCustomer().getId().equals(trustedCustomerId)) {
             throw new AccessDeniedException("Booking not owned");
         }
     }
 
+    /**
+     * Kiểm tra trạng thái và thời hạn của lượt đặt trước khi cho thanh toán.
+     */
     private void requireEligible(Booking booking) {
         if (booking.getCheckoutReleaseAt() != null
                 && !booking.getCheckoutReleaseAt().isAfter(LocalDateTime.now(clock))
@@ -140,11 +164,14 @@ public class PaymentAttemptService {
         if (payments.existsByBookingIdAndStatus(booking.getId(), PaymentStatus.SUCCESS)) {
             throw new DuplicateResourceException("Booking already has a successful payment; reconciliation required");
         }
-        // Starting/continuing payment cancels an early release under the same Booking lock.
-        // The original ten-minute deadline remains unchanged.
+        // Bắt đầu hoặc tiếp tục thanh toán sẽ hủy lịch giải phóng sớm dưới cùng khóa Booking.
+        // Hạn thanh toán ban đầu 10 phút giữ nguyên.
         booking.setCheckoutReleaseAt(null);
     }
 
+    /**
+     * Chuyển lần thử và thông tin lượt đặt thành dữ liệu trả về cho frontend.
+     */
     private PaymentAttemptResponse response(PaymentTransaction payment, Booking booking) {
         var preparation = gateway.prepare(payment.getPaymentMethod(), payment.getId(), payment.getAmount());
         return new PaymentAttemptResponse(payment.getId(), booking.getId(), payment.getPaymentMethod(),

@@ -11,6 +11,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Thông tin đầu phiếu nhập và danh sách mặt hàng để nhập kho.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

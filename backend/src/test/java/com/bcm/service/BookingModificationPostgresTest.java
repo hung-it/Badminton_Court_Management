@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Committed fixtures, real JWT and PostgreSQL locks/unique index; only time is controlled. */
+/** Dùng dữ liệu mẫu đã commit, JWT thật, khóa và chỉ mục duy nhất của PostgreSQL. Chỉ kiểm soát đồng hồ. */
 @SpringBootTest(properties = {"booking.expiration-enabled=false", "booking.payment.enabled-methods=VNPAY",
         "booking.payment.vnpay.tmn-code=TEST1234", "booking.payment.vnpay.hash-secret=edit-tests-only",
         "booking.payment.vnpay.return-url=http://localhost/api/payments/vnpay/return"})
@@ -107,6 +107,15 @@ class BookingModificationPostgresTest {
         var result = mvc.perform(get("/api/bookings/" + id).contextPath("/api").header("Authorization", "Bearer " + auth)).andExpect(status().isOk()).andReturn();
         return mapper.readTree(result.getResponse().getContentAsString()).path("data");
     }
+    @Test void singleDateEditCannotReplaceMonthlySchedule() throws Exception {
+        jdbc.update("INSERT INTO booking_details(booking_id,court_id,time_slot_id,booking_date,price) VALUES (?,?,?,?,100000)",
+                booking, court, slots.get(0), DATE.plusWeeks(1));
+        jdbc.update("UPDATE bookings SET court_fee=200000 WHERE id=?", booking);
+        edit(booking, token, body(DATE, slots.get(1))).andExpect(status().isConflict());
+        assertThat(jdbc.queryForList("SELECT booking_date FROM booking_details WHERE booking_id=? AND time_slot_id=? ORDER BY booking_date",
+                LocalDate.class, booking, slots.get(0))).containsExactly(DATE, DATE.plusWeeks(1));
+    }
+
     @Test void detailsRemainOwnedAndResponseHasNoCheckoutNote() throws Exception {
         edit(booking, foreignToken, body(DATE, slots.get(1))).andExpect(status().isForbidden());
         assertThat(detail(booking, token).has("customerNote")).isFalse();
@@ -175,7 +184,7 @@ class BookingModificationPostgresTest {
         jdbc.update("UPDATE courts SET base_price=200000 WHERE id=?", court);
         var before = detail(booking, token);
         edit(booking, token, body(DATE, slots.get(0), slots.get(1))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.courtFee").value(350000)) // retained 100000 + new 200000*1.25
+                .andExpect(jsonPath("$.data.courtFee").value(350000)) // Giữ 100000 của khung cũ, cộng 200000*1.25 của khung mới.
                 .andExpect(jsonPath("$.data.discountAmount").value(30000))
                 .andExpect(jsonPath("$.data.finalAmount").value(320000));
         var after = detail(booking, token);
@@ -249,7 +258,7 @@ class BookingModificationPostgresTest {
             blocker.setAutoCommit(false);
             try (var statement = blocker.prepareStatement("SELECT id FROM courts WHERE id=? FOR UPDATE")) { statement.setObject(1, court); statement.executeQuery(); }
             var request = worker.submit(() -> edit(booking, token, body(DATE, slots.get(1))).andReturn().getResponse().getStatus());
-            // Observe the actual PostgreSQL lock wait before advancing the shared service clock.
+            // Xác nhận PostgreSQL đang chờ khóa thật rồi mới tăng thời gian của đồng hồ dùng chung trong service.
             long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             boolean waiting = false;
             while (System.nanoTime() < until) {
@@ -321,7 +330,7 @@ class BookingModificationPostgresTest {
         var instant = vietnamNow.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
         when(clock.instant()).thenReturn(instant);
         jdbc.update("UPDATE bookings SET expires_at=? WHERE id=?", LocalDateTime.now(clock).plusMinutes(10), booking);
-        // Reuse one valid template and isolate create/edit by court, not duplicate overlapping templates.
+        // Dùng lại một mẫu hợp lệ và tách ca tạo/sửa theo sân để tránh tạo mẫu chồng lấn.
         UUID createSlot=UUID.randomUUID(),editSlot=createSlot;
         slots=new ArrayList<>(slots); slots.add(createSlot);
         createCourt=UUID.randomUUID();

@@ -12,6 +12,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
+/**
+ * Cung cấp API xem, áp dụng và bỏ ưu đãi tiền sân trên lượt đặt của khách đã đăng nhập.
+ */
 @RestController
 @RequestMapping("/bookings/{bookingId}/promotion")
 @RequiredArgsConstructor
@@ -19,16 +22,25 @@ import java.util.UUID;
 @SecurityRequirement(name="Bearer Authentication")
 public class BookingPromotionController {
     private final BookingPromotionService service;
+    /**
+     * Tính thử ưu đãi tiền sân cho lượt đặt để khách xem số tiền trước khi xác nhận.
+     */
     @PostMapping("/preview")
     @Operation(summary="Preview one best discount without reserving a voucher", description="Owned, unexpired PENDING booking without payment attempts. Invalid voucher returns automatic quote plus Vietnamese message. Automatic wins ties; amounts supplied by clients are never accepted.")
     public ApiResponse<BookingPromotionResponse> preview(@PathVariable UUID bookingId, @Valid @RequestBody BookingPromotionRequest request) {
         return ApiResponse.success(service.quote(bookingId,request.code(),false));
     }
+    /**
+     * Nhận mã ưu đãi và yêu cầu dịch vụ áp dụng lên lượt đặt đang chỉnh sửa.
+     */
     @PostMapping("/apply")
     @Operation(summary="Persist best discount and reserve NEWMEMBER atomically", description="Same eligibility as preview; customer row lock serializes NEWMEMBER across bookings. 401 anonymous, 403 foreign, 404 missing, 409 expired/locked. KMKH10 counts distinct COMPLETED bookings with verified SUCCESS payments only. No expiry on seeded vouchers.")
     public ApiResponse<BookingPromotionResponse> apply(@PathVariable UUID bookingId, @Valid @RequestBody BookingPromotionRequest request) {
         return ApiResponse.success(service.quote(bookingId,request.code(),true));
     }
+    /**
+     * Yêu cầu bỏ ưu đãi đã gắn với lượt đặt và trả thông tin giá cập nhật.
+     */
     @DeleteMapping
     @Operation(summary="Remove voucher and persist automatic invoice discount")
     public ApiResponse<BookingPromotionResponse> remove(@PathVariable UUID bookingId) {

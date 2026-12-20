@@ -11,7 +11,7 @@ import java.sql.DriverManager;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Applies the historical schema then the additive upgrade twice over populated legacy tables. */
+/** Áp dụng schema cũ, sau đó chạy hai lần migration bổ sung trên các bảng cũ đã có dữ liệu. */
 @EnabledIfEnvironmentVariable(named = "BCM_TEST_DB_URL", matches = "jdbc:postgresql:.*")
 class BookingUxMigrationPostgresTest {
     @Test void upgradeIsRepeatableAndPreservesLegacyBookingsPaymentsAndCourts() throws Exception {
@@ -58,7 +58,7 @@ class BookingUxMigrationPostgresTest {
                     assertThat(rows.getInt(3)).isEqualTo(1); assertThat(rows.getInt(4)).isEqualTo(1);
                 }
             } finally {
-                // Only this test's isolated schema and synthetic fixtures are removed.
+                // Chỉ xóa schema riêng và dữ liệu mẫu do bài test này tạo.
                 statement.execute("SET search_path TO public"); statement.execute("DROP SCHEMA " + schema + " CASCADE");
             }
         }

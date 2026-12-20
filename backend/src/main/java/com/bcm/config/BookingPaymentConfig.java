@@ -10,6 +10,9 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
 
+/**
+ * Đọc cấu hình các phương thức thanh toán của lượt đặt sân và thông số kết nối VNPay theo từng môi trường.
+ */
 @Configuration
 @ConfigurationProperties(prefix = "booking.payment")
 @Getter
@@ -19,12 +22,15 @@ public class BookingPaymentConfig {
     private String frontendResultUrl = "";
     private Vnpay vnpay = new Vnpay();
     /**
-     * How long a PENDING payment attempt keeps a booking alive past its payment deadline.
-     * A verified provider callback arriving inside this window still settles the booking, so a
-     * customer who started paying is never charged without a reservation. Must be positive.
+     * Khoảng thời gian một giao dịch PENDING giữ chỗ sau hạn thanh toán ban đầu.
+     * Callback đã xác minh từ cổng thanh toán trong khoảng này vẫn chốt được lượt đặt sân,
+     * để khách đang thanh toán vẫn có chỗ khi bị thu tiền. Khoảng thời gian phải lớn hơn 0.
      */
     private Duration inFlightGrace = Duration.ofMinutes(5);
 
+    /**
+     * Nhóm tham số của VNPay được nạp từ môi trường, gồm terminal, đường dẫn thanh toán và URL quay về.
+     */
     @Getter
     @Setter
     public static class Vnpay {

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** branchId selects an existing branch; null creates a branch with the supplied metadata. */
+/** branchId chọn chi nhánh đã có. Giá trị null tạo chi nhánh theo thông tin gửi lên. */
 public record CourtBatchRequest(
         UUID branchId,
         @Size(max=200) @Pattern(regexp="[^\\p{Cntrl}]*") String branchName,

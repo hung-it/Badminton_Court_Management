@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Dedicated existing PostgreSQL/schema; committed fixtures and independent worker transactions. */
+/** Dùng PostgreSQL và schema dành riêng đã có sẵn, dữ liệu mẫu đã commit và transaction độc lập ở các luồng kiểm thử. */
 @SpringBootTest(properties = {
         "booking.payment.enabled-methods=VNPAY",
         "spring.datasource.hikari.connection-init-sql=SET statement_timeout = '15s'"
@@ -72,12 +72,12 @@ class PaymentAttemptPostgresTest {
     @Autowired private PaymentAttemptService service;
     @Autowired private BookingExpirationService expiration;
     @MockBean(name = "bookingExpirationClock") private Clock clock;
-    // This suite retains the Phase 5A create-only policy. Real initiation/retry is tested separately.
+    // Bộ này giữ quy tắc chỉ tạo giao dịch của giai đoạn 5A. Ca khác kiểm tra khởi tạo và thử lại thực tế.
     @MockBean private PaymentInitiationService initiation;
 
     private UUID userId;
     private UUID customerId;
-    // Lifecycle/concurrency regression fixture; real JWT ownership is covered separately.
+    // Dữ liệu kiểm thử hồi quy vòng đời và xử lý đồng thời. Kiểm tra quyền sở hữu qua JWT thực nằm ở ca riêng.
     @org.springframework.boot.test.mock.mockito.MockBean
     private com.bcm.security.CurrentCustomerService currentCustomer;
     private UUID bookingId;
@@ -111,7 +111,7 @@ class PaymentAttemptPostgresTest {
     @EnumSource(value = PaymentMethod.class, names = "VNPAY")
     void createsOnlyServerAuthoritativePendingBookingPayment(PaymentMethod method) throws Exception {
         var before = jdbc.queryForMap("SELECT * FROM bookings WHERE id = ?", bookingId);
-        // These extra fields are not DTO inputs and must never control persistence or gateway preparation.
+        // Các trường thêm này nằm ngoài DTO đầu vào và không được chi phối việc lưu dữ liệu hoặc chuẩn bị yêu cầu cổng thanh toán.
         String body = mapper.createObjectNode().put("paymentMethod", method.name())
                 .put("amount", 1).put("courtFee", 2).put("status", "SUCCESS")
                 .put("bookingId", UUID.randomUUID().toString()).put("invoiceId", UUID.randomUUID().toString())
@@ -278,7 +278,7 @@ class PaymentAttemptPostgresTest {
     void expirationStillExpiresBookingAndPreservesCreatedAttempt() throws Exception {
         assertThat(perform(PaymentMethod.VNPAY)).isEqualTo(201);
         var before = jdbc.queryForMap("SELECT * FROM payment_transactions WHERE booking_id = ?", bookingId);
-        // Past the 5-minute in-flight window the created PENDING attempt is stale, so the booking expires.
+        // Quá khoảng chờ thanh toán 5 phút, giao dịch PENDING đã tạo không còn giữ sân nên lượt đặt hết hạn.
         setTime(NOW.plusMinutes(11));
         assertThat(expiration.expireBooking(bookingId)).isTrue();
         assertThat(perform(PaymentMethod.VNPAY)).isEqualTo(400);

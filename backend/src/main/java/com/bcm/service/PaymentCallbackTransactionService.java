@@ -13,19 +13,31 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Xử lý tiền nhận từ callback trong transaction, kiểm tra tính nhất quán và ghi giao dịch hoặc điều chỉnh trạng thái.
+ */
 @Service
 public class PaymentCallbackTransactionService {
+    /**
+     * Kết quả đối soát nội bộ dùng để chọn phản hồi cho cổng thanh toán.
+     */
     public enum Result {
         SUCCESS, ALREADY_CONFIRMED, NOT_FOUND, INVALID_AMOUNT, IGNORED,
         LATE_EXPIRED, NOT_PAYABLE, CONFLICT, TRANSACTION_ID_CONFLICT,
         INVALID_SIGNATURE, INVALID_DATA, UNAVAILABLE, SYSTEM_ERROR
     }
+    /**
+     * Kết quả tìm lượt đặt từ thông báo thanh toán, hoặc lý do từ chối nếu không thể ghép.
+     */
     public record Resolution(UUID bookingId, Result rejection) { }
     private final PaymentTransactionRepository payments;
     private final BookingRepository bookings;
     private final Clock clock;
     private final PaymentInFlightPolicy inFlightPolicy;
 
+    /**
+     * Nhận các thành phần phụ thuộc và cấu hình dùng cho nghiệp vụ của lớp.
+     */
     public PaymentCallbackTransactionService(PaymentTransactionRepository payments, BookingRepository bookings,
                                             @Qualifier("bookingExpirationClock") Clock clock,
                                             PaymentInFlightPolicy inFlightPolicy) {
@@ -35,6 +47,9 @@ public class PaymentCallbackTransactionService {
         this.inFlightPolicy = inFlightPolicy;
     }
 
+    /**
+     * Tìm lượt đặt tương ứng với mã lần thử trong thông báo thanh toán hoặc xác định lý do từ chối.
+     */
     @Transactional(readOnly = true)
     public Resolution resolve(PaymentNotification notification) {
         var payment = payments.findById(notification.attemptId()).orElse(null);
@@ -42,9 +57,12 @@ public class PaymentCallbackTransactionService {
         return invalid != null ? new Resolution(null, invalid) : new Resolution(payment.getBooking().getId(), null);
     }
 
+    /**
+     * Khóa lượt đặt và giao dịch, đối chiếu số tiền và ghi kết quả đối soát trong cùng transaction.
+     */
     @Transactional
     public Result settle(PaymentNotification notification, UUID bookingId) {
-        // Lock order: Booking (same query as expiration), then Payment. Neither entity is preloaded here.
+        // Khóa Booking trước bằng cùng truy vấn với luồng hết hạn, rồi khóa Payment. Chưa nạp hai thực thể tại đây.
         var booking = bookings.findByIdForExpiration(bookingId).orElse(null);
         if (booking == null) { return Result.NOT_FOUND; }
         var payment = payments.findByIdForCallback(notification.attemptId()).orElse(null);
@@ -67,9 +85,9 @@ public class PaymentCallbackTransactionService {
             return same && booking.getStatus() != BookingStatus.PENDING && booking.getStatus() != BookingStatus.EXPIRED
                     ? Result.ALREADY_CONFIRMED : Result.CONFLICT;
         }
-        // An EXPIRED booking is final. A PENDING booking past its deadline is still settle-able while
-        // it is in the in-flight window (a payment is on its way, or a late callback just arrived):
-        // letting that receipt settle is the fix for the "charged but reservation gone" case.
+        // Lượt đặt EXPIRED đã kết thúc. Lượt PENDING quá hạn vẫn có thể chốt thanh toán
+        // trong khoảng chờ, khi thanh toán đang xử lý hoặc callback đến muộn.
+        // Chấp nhận khoản thu đã xác minh trong khoảng này để tránh thu tiền khi chỗ đã mất.
         if (booking.getStatus() == BookingStatus.EXPIRED
                 || (booking.getStatus() == BookingStatus.PENDING && booking.getExpiresAt() != null
                 && !booking.getExpiresAt().isAfter(LocalDateTime.now(clock))
@@ -95,10 +113,13 @@ public class PaymentCallbackTransactionService {
         payment.setTransactionId(notification.transactionId());
         payment.setTransactionDate(notification.transactionDate());
         booking.setStatus(BookingStatus.PAID);
-        payments.flush(); // unique transaction ID/any persistence failure rolls back BOTH managed mutations.
+        payments.flush(); // Trùng mã giao dịch hoặc lỗi lưu dữ liệu sẽ rollback cả hai cập nhật thực thể.
         return Result.SUCCESS;
     }
 
+    /**
+     * Ghi nhận khoản cổng báo đã thu nhưng lượt đặt không thể được xác nhận bình thường.
+     */
     private void recordUnsettledReceipt(PaymentTransaction payment, PaymentNotification notification) {
         payment.setNote("RECONCILIATION_REQUIRED: verified VNPay receipt; transaction=" + notification.transactionId()
                 + "; amount=" + notification.amount() + "; date=" + notification.transactionDate()
@@ -106,6 +127,9 @@ public class PaymentCallbackTransactionService {
         payments.flush();
     }
 
+    /**
+     * Đối chiếu thông báo với lần thử đã lưu trước khi cập nhật trạng thái và số tiền.
+     */
     private Result validate(PaymentTransaction payment, PaymentNotification notification) {
         if(notification.amount()==null || notification.amount().signum()<=0) return Result.INVALID_AMOUNT;
         if(notification.providerSuccess() && notification.transactionDate()==null) return Result.INVALID_DATA;

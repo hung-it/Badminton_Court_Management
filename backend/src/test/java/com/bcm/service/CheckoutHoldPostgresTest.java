@@ -200,7 +200,7 @@ class CheckoutHoldPostgresTest {
         for(var name:List.of("leave","resume")) {
             mvc.perform(post("/api/bookings/"+id+"/checkout/"+name).contextPath("/api")).andExpect(status().isUnauthorized());
         }
-        // Foreign identity has an active profile but cannot schedule/resume/inspect/replace this hold.
+        // Tài khoản khác có hồ sơ hoạt động nhưng không thể lên lịch, tiếp tục, xem hoặc thay lượt giữ chỗ này.
         var foreignUser=UUID.randomUUID(); var foreignCustomer=UUID.randomUUID();
         jdbc.update("INSERT INTO users(id,email,password_hash,full_name,phone) VALUES (?,?,'test','Foreign','0900000000')",foreignUser,foreignUser+"@hold.test");
         jdbc.update("INSERT INTO customers(id,user_id,full_name,phone) VALUES (?,?,'Foreign','0900000000')",foreignCustomer,foreignUser);

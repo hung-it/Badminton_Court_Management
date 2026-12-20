@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * DTO for user information in responses
+ * DTO chứa thông tin người dùng trong phản hồi.
  */
 @Data
 @NoArgsConstructor
@@ -27,9 +27,9 @@ public class UserResponse {
     private Boolean canEditProfile;
 
     /**
-     * Convert User entity to UserResponse DTO
-     * @param user User entity
-     * @return UserResponse DTO
+     * Chuyển thực thể User thành DTO UserResponse.
+     * @param user Thực thể User
+     * @return DTO UserResponse
      */
     public static UserResponse fromEntity(User user) {
         return UserResponse.builder()

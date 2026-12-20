@@ -17,7 +17,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Đọc, lưu và khóa lượt đặt. Tìm lượt hết hạn, lượt cần kết toán và lịch sử của khách.
+ */
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
+    /**
+     * Chọn các lượt có thể được bộ lập lịch xử lý kết toán tự động.
+     */
     @Query(value="""
         select b.id from bookings b
         join booking_details d on d.booking_id=b.id join time_slots t on t.id=d.time_slot_id
@@ -32,6 +38,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         order by max(d.booking_date + t.end_time),b.id limit 100
         """,nativeQuery=true)
     List<UUID> findAutoCheckoutCandidates(@Param("cutoff") LocalDateTime cutoff);
+    /**
+     * Đọc lịch sử lượt đặt theo mã hồ sơ khách và thông tin phân trang.
+     */
     @Query(value = """
             select new com.bcm.dto.response.BookingSummaryResponse(
                 b.id, b.customer.id, b.status, b.courtFee, b.expiresAt, b.createdAt, b.updatedAt,
@@ -46,6 +55,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     Page<BookingSummaryResponse> findHistory(@Param("customerId") UUID customerId,
                                            @Param("status") BookingStatus status, Pageable pageable);
 
+    /**
+     * Tìm lượt giữ chỗ đã đến mốc cần kiểm tra hết hạn theo một lô.
+     */
     @Query("""
             select b.id from Booking b
             where b.status = :status and ((b.expiresAt is not null and b.expiresAt <= :now)
@@ -54,18 +66,30 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             """)
     List<UUID> findExpirationCandidates(@Param("status") BookingStatus status, @Param("now") LocalDateTime now);
 
+    /**
+     * Lấy lượt đặt bằng khóa hàng để kiểm tra hết hạn hoặc xử lý đồng thời.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findByIdForExpiration(@Param("id") UUID id);
 
-    // Expiration deliberately preserves existing audit timestamps and all other header fields.
+    // Khi hết hạn, giữ nguyên các mốc thời gian kiểm toán và các trường còn lại của bản ghi đặt sân.
+    /**
+     * Cập nhật trạng thái hết hạn theo điều kiện và trả kết quả cập nhật cho dịch vụ.
+     */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Booking b set b.status = :status where b.id = :id")
     int updateExpirationStatus(@Param("id") UUID id, @Param("status") BookingStatus status);
 
+    /**
+     * Tìm mã lượt đặt phù hợp với tiền tố mà nhân viên nhập.
+     */
     @Query(value = "select id from bookings where cast(id as text) like lower(concat(:prefix, '%')) limit 2", nativeQuery = true)
     List<UUID> findIdsByPrefix(@Param("prefix") String prefix);
 
+    /**
+     * Lấy lượt đặt theo nhóm trạng thái, đưa các lượt tạo gần đây lên trước.
+     */
     @Query("select b from Booking b where b.status in :statuses order by b.createdAt desc")
     List<Booking> findByStatusInOrderByCreatedAtDesc(@Param("statuses") List<BookingStatus> statuses);
 }

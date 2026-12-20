@@ -20,9 +20,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * JWT Authentication Filter
- * Intercepts every HTTP request to validate JWT token
- * and set authentication in Spring Security context
+ * Bộ lọc xác thực JWT.
+ * Nhận từng yêu cầu HTTP để kiểm tra JWT
+ * và thiết lập thông tin xác thực trong Spring Security.
  */
 @Component
 @RequiredArgsConstructor
@@ -33,7 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserDetailsService userDetailsService;
 
     /**
-     * Filter each request to extract and validate JWT token
+     * Lọc từng yêu cầu để trích xuất và xác minh JWT.
      */
     @Override
     protected void doFilterInternal(
@@ -45,7 +45,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String jwt = extractJwtFromRequest(request);
 
             if (jwt != null && jwtUtil.validateToken(jwt)) {
-                // Reject refresh tokens presented in Authorization header
+                // Từ chối refresh token được gửi trong header Authorization.
                 if (!jwtUtil.isAccessToken(jwt)) {
                     log.warn("Rejected non-access token in Authorization header");
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -59,7 +59,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String email = jwtUtil.extractEmail(jwt);
                 String userId = jwtUtil.extractUserId(jwt);
 
-                // Resolve current lock state and roles, so existing access tokens cannot outlive a lock.
+                // Đọc trạng thái khóa và vai trò hiện tại để access token cũ mất hiệu lực khi tài khoản bị khóa.
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
                 if (!userDetails.isEnabled() || (userId != null && (!(userDetails instanceof UserPrincipal p) || !userId.equals(p.getId())))) {
                     throw new org.springframework.security.access.AccessDeniedException("Account unavailable");
@@ -88,9 +88,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Extract JWT token from Authorization header
-     * @param request HTTP request
-     * @return JWT token or null
+     * Trích xuất JWT từ header Authorization.
+     * @param request Yêu cầu HTTP
+     * @return JWT hoặc null
      */
     private String extractJwtFromRequest(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");

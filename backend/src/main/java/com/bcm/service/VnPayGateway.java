@@ -18,6 +18,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.TreeMap;
 
+/**
+ * Tạo dữ liệu và liên kết thanh toán đúng cấu hình VNPay, gồm đổi đơn vị số tiền và chuẩn bị chữ ký.
+ */
 @Component
 public class VnPayGateway {
     private static final String SANDBOX_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
@@ -26,11 +29,17 @@ public class VnPayGateway {
     private final BookingPaymentConfig config;
     private final Clock clock;
 
+    /**
+     * Nhận cấu hình, bộ ký và đồng hồ để dựng yêu cầu thanh toán VNPay.
+     */
     public VnPayGateway(BookingPaymentConfig config, @Qualifier("bookingExpirationClock") Clock clock) {
         this.config = config;
         this.clock = clock;
     }
 
+    /**
+     * Kiểm tra các cấu hình VNPay cần thiết trước khi tạo URL thanh toán.
+     */
     public void validateConfiguration() {
         var settings = config.getVnpay();
         if (settings == null || !SANDBOX_URL.equals(settings.getPaymentUrl())
@@ -41,6 +50,9 @@ public class VnPayGateway {
         }
     }
 
+    /**
+     * Kiểm tra địa chỉ nhận điều hướng từ trình duyệt có phù hợp với yêu cầu cấu hình.
+     */
     private boolean validReturnUrl(String value) {
         if (value == null || value.length() < 10 || value.length() > 255) { return false; }
         try {
@@ -50,6 +62,9 @@ public class VnPayGateway {
         } catch (IllegalArgumentException ex) { return false; }
     }
 
+    /**
+     * Đổi số tiền sang đơn vị VNPay yêu cầu và kiểm tra khả năng biểu diễn.
+     */
     public static String providerAmount(BigDecimal amount) {
         try {
             String value = amount.movePointRight(2).toBigIntegerExact().toString();
@@ -60,6 +75,9 @@ public class VnPayGateway {
         }
     }
 
+    /**
+     * Tạo tham số, ký dữ liệu và trả URL VNPay cho lần thử thanh toán.
+     */
     public GatewayPreparation initiate(PaymentAttemptResponse attempt, String remoteAddress) {
         validateConfiguration();
         if (remoteAddress == null || remoteAddress.length() < 7 || remoteAddress.length() > 45
@@ -67,7 +85,7 @@ public class VnPayGateway {
             throw new BadRequestException("A valid remote IP address is required for VNPay");
         }
         var created = clock.instant().atZone(VNPAY_ZONE).truncatedTo(ChronoUnit.SECONDS);
-        // Booking TIMESTAMP uses the application Clock zone; convert its instant explicitly to GMT+7.
+        // TIMESTAMP của lượt đặt dùng múi giờ của Clock ứng dụng. Chuyển thời điểm đó sang GMT+7 một cách tường minh.
         var deadline = attempt.bookingExpiresAt().atZone(clock.getZone()).withZoneSameInstant(VNPAY_ZONE)
                 .truncatedTo(ChronoUnit.SECONDS);
         if (!deadline.isAfter(created)) {

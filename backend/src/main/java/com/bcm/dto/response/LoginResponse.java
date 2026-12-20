@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO for login response containing JWT tokens and user info
+ * DTO phản hồi đăng nhập, chứa các token JWT và thông tin người dùng.
  */
 @Data
 @NoArgsConstructor
@@ -22,6 +22,9 @@ public class LoginResponse {
 
     private UserResponse user;
 
+    /**
+     * Khởi tạo phản hồi từ các giá trị thành phần, dùng giá trị mặc định cho trường không nhận qua overload này.
+     */
     public LoginResponse(String accessToken, String refreshToken, UserResponse user) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;

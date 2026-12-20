@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Tiếp nhận thông báo từ cổng thanh toán và trả mã xác nhận để nhà cung cấp biết kết quả xử lý.
+ */
 @RestController
 @RequestMapping("/payments")
 @RequiredArgsConstructor
@@ -22,6 +25,9 @@ import java.util.Map;
 public class PaymentCallbackController {
     private final PaymentCallbackService service;
 
+    /**
+     * Nhận tham số IPN từ VNPay và trả mã xác nhận xử lý cho cổng.
+     */
     @GetMapping(value = "/vnpay/ipn", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "VNPay v2.1.0 authoritative IPN", description = "Provider-facing: no application bearer token required. Checksum then exact attempt/method/amount validation; "
             + "only both status codes 00 may settle. JSON RspCode/Message after commit; no ApiResponse wrapper. "
@@ -38,6 +44,9 @@ public class PaymentCallbackController {
         return fields == null ? VnPayIpnAcknowledgment.of("99") : service.vnpay(fields);
     }
 
+    /**
+     * Chuyển tham số đa giá trị về dạng dịch vụ xác minh có thể xử lý và kiểm tra trùng tham số.
+     */
     static Map<String, String> singleValues(MultiValueMap<String, String> parameters) {
         var fields = new HashMap<String, String>();
         for (var entry : parameters.entrySet()) {

@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.util.UUID;
 
+/**
+ * Sản phẩm và số lượng mà nhân viên chọn cho một dòng bán hàng tại quầy.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

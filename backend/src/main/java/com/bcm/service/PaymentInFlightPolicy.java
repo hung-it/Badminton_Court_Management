@@ -9,31 +9,34 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 
 /**
- * Single source of truth for "is this booking in an in-flight payment window".
+ * Quy tắc chung để xác định lượt đặt còn trong khoảng chờ xử lý thanh toán.
  *
- * <p>While a PENDING attempt exists and the wall clock is within {@code inFlightGrace} of the
- * booking's payment deadline, the booking must NOT be released to the expiry job (so the slot is
- * not sold to someone else) and a provider callback that lands late is still allowed to settle it
- * (so a customer who actually paid is not left holding a rejected receipt). The window is bounded
- * by {@link BookingPaymentConfig#getInFlightGrace()} so an abandoned attempt cannot hold a court
- * forever; once it passes, normal expiry and the documented no-refund path apply.
+ * <p>Khi có giao dịch PENDING và thời gian thực còn trong hạn {@code inFlightGrace} tính từ
+ * hạn thanh toán, tác vụ hết hạn phải giữ chỗ để tránh bán khung giờ cho người khác.
+ * Callback đến muộn từ cổng thanh toán vẫn được chốt trong khoảng này,
+ * để số tiền đã thu của khách vẫn gắn với lượt đặt. Khoảng chờ bị giới hạn bởi
+ * {@link BookingPaymentConfig#getInFlightGrace()} để giao dịch bị bỏ dở không giữ sân mãi.
+ * Sau đó áp dụng quy trình hết hạn thông thường và quy tắc không hoàn tiền đã nêu trong tài liệu.
  */
 @Component
 public class PaymentInFlightPolicy {
     private final PaymentTransactionRepository payments;
     private final BookingPaymentConfig config;
 
+    /**
+     * Nhận các thành phần phụ thuộc và cấu hình dùng cho nghiệp vụ của lớp.
+     */
     public PaymentInFlightPolicy(PaymentTransactionRepository payments, BookingPaymentConfig config) {
         this.payments = payments;
         this.config = config;
     }
 
-    /** True while a PENDING attempt is in flight for this booking. */
+    /** Trả về true khi một giao dịch PENDING của lượt đặt này còn trong khoảng chờ. */
     public boolean inFlight(Booking booking, LocalDateTime now) {
         if (!payments.existsByBookingIdAndStatus(booking.getId(), PaymentStatus.PENDING)) return false;
         var deadline = booking.getExpiresAt();
-        // A PENDING booking always carries a deadline; if it ever doesn't, keep it held rather
-        // than release a payment that is mid-flight.
+        // Lượt PENDING phải có hạn thanh toán. Nếu thiếu hạn, tiếp tục giữ chỗ
+        // để tránh giải phóng lượt đặt đang thanh toán.
         return deadline == null || !now.isAfter(deadline.plus(config.getInFlightGrace()));
     }
 }

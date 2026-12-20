@@ -8,11 +8,11 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * ApiResponse - Standardized API response wrapper
+ * ApiResponse - Cấu trúc chuẩn cho phản hồi API
  *
- * Tất cả API endpoints đều trả về format này để đồng nhất
+ * Các endpoint dùng cùng cấu trúc phản hồi.
  *
- * Success response example:
+ * Ví dụ phản hồi thành công
  * {
  *   "success": true,
  *   "message": "User created successfully",
@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
  *   "timestamp": "2026-10-03T20:30:00"
  * }
  *
- * Error response example:
+ * Ví dụ phản hồi lỗi
  * {
  *   "success": false,
  *   "message": "User not found",
@@ -28,7 +28,7 @@ import java.time.LocalDateTime;
  *   "timestamp": "2026-10-03T20:30:00"
  * }
  *
- * @param <T> Type của data trong response
+ * @param <T> Kiểu dữ liệu trong phản hồi
  */
 @Data
 @NoArgsConstructor
@@ -37,64 +37,64 @@ import java.time.LocalDateTime;
 public class ApiResponse<T> {
 
     /**
-     * Trạng thái request
-     * true = success, false = error
+     * Trạng thái xử lý yêu cầu.
+     * true là thành công, false là lỗi.
      */
     private boolean success;
 
     /**
-     * Message mô tả kết quả
+     * Thông báo mô tả kết quả.
      */
     private String message;
 
     /**
-     * Data trả về (có thể là object, list, hoặc null)
+     * Dữ liệu trả về, có thể là đối tượng, danh sách hoặc null.
      */
     private T data;
 
     /**
-     * Timestamp khi response được tạo
+     * Thời điểm tạo phản hồi.
      */
     private LocalDateTime timestamp;
 
     // ==========================================
-    // Static Factory Methods - Success
+    // Các phương thức tĩnh tạo phản hồi thành công.
     // ==========================================
 
     /**
-     * Success response với data
+     * Phản hồi thành công kèm dữ liệu.
      */
     public static <T> ApiResponse<T> success(T data) {
         return new ApiResponse<>(true, "Success", data, LocalDateTime.now());
     }
 
     /**
-     * Success response với custom message và data
+     * Phản hồi thành công kèm thông báo tùy chọn và dữ liệu.
      */
     public static <T> ApiResponse<T> success(String message, T data) {
         return new ApiResponse<>(true, message, data, LocalDateTime.now());
     }
 
     /**
-     * Success response không có data (VD: DELETE thành công)
+     * Phản hồi thành công không kèm dữ liệu, ví dụ khi xóa thành công.
      */
     public static <T> ApiResponse<T> success(String message) {
         return new ApiResponse<>(true, message, null, LocalDateTime.now());
     }
 
     // ==========================================
-    // Static Factory Methods - Error
+    // Các phương thức tĩnh tạo phản hồi lỗi.
     // ==========================================
 
     /**
-     * Error response với message
+     * Phản hồi lỗi kèm thông báo.
      */
     public static <T> ApiResponse<T> error(String message) {
         return new ApiResponse<>(false, message, null, LocalDateTime.now());
     }
 
     /**
-     * Error response với message và error details
+     * Phản hồi lỗi kèm thông báo và chi tiết lỗi.
      */
     public static <T> ApiResponse<T> error(String message, T errorDetails) {
         return new ApiResponse<>(false, message, errorDetails, LocalDateTime.now());

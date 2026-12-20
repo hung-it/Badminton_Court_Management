@@ -6,22 +6,31 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(tokenStore.user);
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(tokenStore.access));
-  const [restoring, setRestoring] = useState(() => !tokenStore.access && Boolean(tokenStore.refresh));
+  const [restoring, setRestoring] = useState(
+    () => !tokenStore.access && Boolean(tokenStore.refresh),
+  );
 
   useEffect(() => {
     if (!restoring) return;
     let active = true;
-    apiGet('/users/me').then(profile => {
-      if (!active) return;
-      setUser(profile);
-      setIsAuthenticated(Boolean(tokenStore.access));
-    }).catch(() => {
-      if (!active) return;
-      tokenStore.clear();
-      setUser(null);
-      setIsAuthenticated(false);
-    }).finally(() => { if (active) setRestoring(false); });
-    return () => { active = false; };
+    apiGet('/users/me')
+      .then((profile) => {
+        if (!active) return;
+        setUser(profile);
+        setIsAuthenticated(Boolean(tokenStore.access));
+      })
+      .catch(() => {
+        if (!active) return;
+        tokenStore.clear();
+        setUser(null);
+        setIsAuthenticated(false);
+      })
+      .finally(() => {
+        if (active) setRestoring(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [restoring]);
 
   const logout = useCallback(() => {
@@ -58,7 +67,7 @@ export function AuthProvider({ children }) {
     setIsAuthenticated(true);
   }, []);
 
-  const updateUser = useCallback(profile => {
+  const updateUser = useCallback((profile) => {
     if (!tokenStore.updateUser(profile)) return false;
     setUser(profile);
     return true;
@@ -101,7 +110,11 @@ export function AuthProvider({ children }) {
     [user, isAuthenticated, login, register, logout, updateUser],
   );
 
-  return <AuthContext.Provider value={value}>{restoring ? <p role="status">Đang khôi phục phiên đăng nhập…</p> : children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {restoring ? <p role="status">Đang khôi phục phiên đăng nhập…</p> : children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
