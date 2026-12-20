@@ -92,9 +92,9 @@ class JwtUtilTest {
         );
         String accessToken = jwtUtil.generateAccessToken(principal);
 
-        // Không chấp nhận refresh token thay cho access token.
+        // Refresh token cannot be accepted as access token
         assertThat(jwtUtil.isAccessToken(refreshToken)).isFalse();
-        // Không chấp nhận access token thay cho refresh token.
+        // Access token cannot be accepted as refresh token
         assertThat(jwtUtil.isRefreshToken(accessToken)).isFalse();
     }
     @Test void accountVersionAndIdentityBindBothTokenTypes() {

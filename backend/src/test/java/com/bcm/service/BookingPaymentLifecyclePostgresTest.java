@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Dùng bộ lọc JWT, service, schema và transaction PostgreSQL thật. Chữ ký kiểm thử không phải xác nhận thanh toán từ cổng thật. */
+/** Real JWT filter, services, PostgreSQL schema/transactions. Test signer is not a live gateway receipt. */
 @SpringBootTest(properties = {
         "booking.expiration-enabled=false",
         "booking.payment.enabled-methods=VNPAY",
@@ -212,7 +212,7 @@ class BookingPaymentLifecyclePostgresTest {
             assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue(); start.countDown();
             assertThat(payment.get(20, TimeUnit.SECONDS)).isEqualTo(201);
             assertThat(expiry.get(20, TimeUnit.SECONDS)).isFalse();
-            // Hết khoảng chờ thanh toán, giao dịch PENDING chưa hoàn tất không còn hiệu lực giữ chỗ nên khung giờ được giải phóng.
+            // Past the in-flight grace window the lingering PENDING attempt is stale, so the slot releases.
             org.mockito.Mockito.when(clock.instant()).thenReturn(NOW.plusSeconds(901));
             assertThat(expiration.expireBooking(booking)).isTrue();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM booking_details WHERE booking_id=?", Integer.class, booking)).isZero();
@@ -250,7 +250,7 @@ class BookingPaymentLifecyclePostgresTest {
     }
     @Test void callbackCannotConfirmSecondPaymentWithInconsistentPendingHeader() throws Exception {
         UUID id = UUID.fromString(data(pay("{\"paymentMethod\":\"VNPAY\"}").andExpect(status().isCreated())).path("paymentAttemptId").asText());
-        // Cố ý tạo dữ liệu mẫu cũ không nhất quán để kiểm thử. Đây không phải kết quả tích hợp thanh toán thành công.
+        // A deliberately inconsistent legacy fixture, not a simulated integration success.
         jdbc.update("INSERT INTO payment_transactions(booking_id,payment_method,status,amount) VALUES (?,'VNPAY','SUCCESS',125000)", booking);
         ipn(PaymentCallbackFixtures.vnpay(id, config), "99");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM payment_transactions WHERE booking_id=? AND status='SUCCESS'", Integer.class, booking)).isEqualTo(1);

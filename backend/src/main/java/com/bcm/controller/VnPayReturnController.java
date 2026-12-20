@@ -17,9 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
 
-/**
- * Xử lý URL trình duyệt quay về từ VNPay và điều hướng về trang kết quả của khách.
- */
 @RestController
 @RequestMapping("/payments/vnpay")
 @RequiredArgsConstructor
@@ -29,9 +26,6 @@ public class VnPayReturnController {
     @Value("${booking.payment.frontend-result-url:}")
     private String frontendResultUrl = "";
 
-    /**
-     * Đọc dữ liệu trình duyệt được chuyển về từ VNPay và điều hướng tới màn hình kết quả.
-     */
     @GetMapping("/return")
     @SecurityRequirements
     @Operation(summary = "Verify browser return information without settling payment",

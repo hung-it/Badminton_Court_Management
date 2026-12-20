@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Triển khai UserDetailsService riêng cho Spring Security.
- * Đọc người dùng từ cơ sở dữ liệu và chuyển thành UserDetails.
+ * Custom UserDetailsService implementation for Spring Security
+ * Loads user from database and converts to UserDetails
  */
 @Service
 @RequiredArgsConstructor
@@ -20,10 +20,10 @@ public class CustomUserDetailsService implements UserDetailsService {
     private final UserRepository userRepository;
 
     /**
-     * Nạp người dùng theo email, dùng email làm username trong Spring Security.
-     * @param email Email của người dùng
-     * @return UserDetails dùng để xác thực
-     * @throws UsernameNotFoundException Nếu không tìm thấy người dùng
+     * Load user by email (username in Spring Security context)
+     * @param email User email
+     * @return UserDetails for authentication
+     * @throws UsernameNotFoundException if user not found
      */
     @Override
     @Transactional(readOnly = true)

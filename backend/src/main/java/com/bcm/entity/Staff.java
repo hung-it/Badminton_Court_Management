@@ -12,7 +12,7 @@ import org.hibernate.annotations.Immutable;
 import java.util.UUID;
 
 /**
- * Tham chiếu định danh chỉ đọc đến bảng staffs. Module quản lý nhân viên chịu trách nhiệm ghi dữ liệu.
+ * Read-only identity reference to staffs; writes belong to its owning module.
  */
 @Entity
 @Table(name = "staffs")

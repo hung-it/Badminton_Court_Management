@@ -1,67 +1,56 @@
--- Khuyến mãi theo số lượng sản phẩm. Chạy sau migration.sql và booking-ux-upgrade.sql.
--- Nâng cấp bổ sung, giữ nguyên quy tắc voucher, quy tắc hóa đơn và hóa đơn lịch sử.
+-- Product quantity promotions. Run after migration.sql and booking-ux-upgrade.sql.
+-- Additive; existing voucher/invoice rules and historical invoices are preserved.
 BEGIN;
 ALTER TABLE discount_rules ADD COLUMN IF NOT EXISTS min_quantity INTEGER NOT NULL DEFAULT 1;
-ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
-ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS promotion_id UUID REFERENCES promotions(id) ON DELETE
-    SET NULL;
+ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(10,2) NOT NULL DEFAULT 0;
+ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS promotion_id UUID REFERENCES promotions(id) ON DELETE SET NULL;
 ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS promotion_name VARCHAR(255);
-ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS discount_percent NUMERIC(5, 2) NOT NULL DEFAULT 0;
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_rule_min_quantity') THEN
+ALTER TABLE invoice_details ADD COLUMN IF NOT EXISTS discount_percent NUMERIC(5,2) NOT NULL DEFAULT 0;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='chk_rule_min_quantity') THEN
         ALTER TABLE discount_rules ADD CONSTRAINT chk_rule_min_quantity CHECK (min_quantity > 0);
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_invoice_line_discount') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='chk_invoice_line_discount') THEN
         ALTER TABLE invoice_details ADD CONSTRAINT chk_invoice_line_discount
-        CHECK (discount_amount >= 0 AND discount_amount <= quantity * unit_price
-            AND discount_percent >= 0 AND discount_percent <= 100);
+            CHECK (discount_amount >= 0 AND discount_amount <= quantity * unit_price
+                   AND discount_percent >= 0 AND discount_percent <= 100);
     END IF;
-END
-$$;
+END $$;
 COMMIT;
 
 -- BEGIN SECTION: shared-catalog-seed
--- Chỉ nạp mẫu danh mục dùng chung, giữ nguyên sân, lượt đặt và tồn kho hiện có.
--- Danh mục tích hợp từ origin/codex/catalog-seed. Chỉ chèn mới và kiểm tra cả bản ghi đã xóa mềm.
+-- Shared catalog samples only; never changes courts, bookings or existing inventory.
+-- Integrated catalog from origin/codex/catalog-seed; insert-only, including soft-deleted identity checks.
 BEGIN;
--- Tuần tự hóa các lần nạp khi khởi động đồng thời để điều kiện NOT EXISTS không lọt bản trùng.
+-- Serialize concurrent startup seeds so the NOT EXISTS checks cannot insert duplicates.
 LOCK TABLE categories, products IN SHARE ROW EXCLUSIVE MODE;
 
-DO $catalog$
-BEGIN
-    IF EXISTS (SELECT 1 FROM categories
-        GROUP BY lower(btrim(regexp_replace(btrim(category_name), '[[:space:]]+', ' ', 'g')))
-        HAVING count(*) > 1) THEN
-        RAISE EXCEPTION 'Ambiguous existing category names; review before catalog seed';
-    END IF;
-END
-$catalog$;
-INSERT INTO categories (category_name)
+DO $catalog$ BEGIN
+ IF EXISTS(SELECT 1 FROM categories GROUP BY lower(btrim(regexp_replace(btrim(category_name), '[[:space:]]+', ' ', 'g'))) HAVING count(*)>1) THEN
+  RAISE EXCEPTION 'Ambiguous existing category names; review before catalog seed';
+ END IF;
+END $catalog$;
+INSERT INTO categories(category_name)
 SELECT v.name FROM (VALUES
     ('Nước giải khát'), ('Phụ kiện'), ('Thuê vợt')
 ) AS v(name)
 WHERE NOT EXISTS (
     SELECT 1 FROM categories c
-    WHERE lower(btrim(regexp_replace(btrim(c.category_name), '[[:space:]]+', ' ',
-        'g'))) = lower(btrim(regexp_replace(btrim(v.name), '[[:space:]]+', ' ', 'g')))
+    WHERE lower(btrim(regexp_replace(btrim(c.category_name), '[[:space:]]+', ' ', 'g'))) = lower(btrim(regexp_replace(btrim(v.name), '[[:space:]]+', ' ', 'g')))
 );
--- Kiểm tra cả hàng đã xóa mềm để khi khởi động không khôi phục dữ liệu mẫu đã xóa.
-INSERT INTO products (category_id, name, type, unit, price, stock_quantity)
-SELECT c.id, v.name, v.type, v.unit, v.price, v.stock
+-- Include soft-deleted rows in existence checks: startup must not resurrect deleted samples.
+INSERT INTO products(category_id,name,type,unit,price,stock_quantity)
+SELECT c.id,v.name,v.type,v.unit,v.price,v.stock
 FROM (VALUES
-    ('Nước giải khát', 'Nước suối 500ml', 'GOODS', 'chai', 10000, 0),
-    ('Phụ kiện', 'Cầu lông tiêu chuẩn', 'GOODS', 'quả', 25000, 0),
-    ('Thuê vợt', 'Thuê vợt theo lượt', 'SERVICE', 'lượt', 20000, 0)
-) AS v(category, name, type, unit, price, stock)
-    JOIN categories c ON lower(btrim(regexp_replace(btrim(c.category_name), '[[:space:]]+', ' ',
-        'g'))) = lower(btrim(regexp_replace(btrim(v.category), '[[:space:]]+', ' ', 'g')))
-    AND c.deleted_at IS NULL
+    ('Nước giải khát','Nước suối 500ml','GOODS','chai',10000,0),
+    ('Phụ kiện','Cầu lông tiêu chuẩn','GOODS','quả',25000,0),
+    ('Thuê vợt','Thuê vợt theo lượt','SERVICE','lượt',20000,0)
+) AS v(category,name,type,unit,price,stock)
+JOIN categories c ON lower(btrim(regexp_replace(btrim(c.category_name), '[[:space:]]+', ' ', 'g'))) = lower(btrim(regexp_replace(btrim(v.category), '[[:space:]]+', ' ', 'g')))
+                  AND c.deleted_at IS NULL
 WHERE NOT EXISTS (
     SELECT 1 FROM products p
-    WHERE p.category_id = c.id
-        AND lower(btrim(regexp_replace(btrim(p.name), '[[:space:]]+', ' ',
-        'g'))) = lower(btrim(regexp_replace(btrim(v.name), '[[:space:]]+', ' ', 'g')))
+    WHERE p.category_id = c.id AND lower(btrim(regexp_replace(btrim(p.name), '[[:space:]]+', ' ', 'g'))) = lower(btrim(regexp_replace(btrim(v.name), '[[:space:]]+', ' ', 'g')))
 );
 COMMIT;
 
@@ -71,7 +60,7 @@ COMMIT;
 BEGIN;
 LOCK TABLE promotions, discount_rules IN SHARE ROW EXCLUSIVE MODE;
 
-INSERT INTO promotions (code, name, valid_from, valid_to, is_active)
+INSERT INTO promotions(code, name, valid_from, valid_to, is_active)
 SELECT v.code, v.name, v.valid_from::date, v.valid_to::date, true
 FROM (VALUES
     ('KM-NUOCSUOI10', 'Ưu đãi nước suối: Mua từ 3 chai giảm 10%', '2024-01-01', '2030-12-31'),
@@ -85,8 +74,7 @@ WHERE NOT EXISTS (
     SELECT 1 FROM promotions p WHERE upper(p.code) = upper(v.code)
 );
 
-INSERT INTO discount_rules (promotion_id, rule_type, target_product_id, min_quantity, discount_type,
-    discount_value)
+INSERT INTO discount_rules(promotion_id, rule_type, target_product_id, min_quantity, discount_type, discount_value)
 SELECT p.id, 'PRODUCT', prod.id, v.min_qty, 'PERCENT', v.discount_val
 FROM (VALUES
     ('KM-NUOCSUOI10', 'Nước suối 500ml', 3, 10.00),
@@ -96,8 +84,8 @@ FROM (VALUES
     ('KM-QUANCAN20', 'Quấn cán vợt', 3, 20.00),
     ('KM-THUEVOT10', 'Thuê vợt theo lượt', 2, 10.00)
 ) AS v(code, prod_name, min_qty, discount_val)
-    JOIN promotions p ON upper(p.code) = upper(v.code)
-    JOIN products prod ON lower(btrim(prod.name)) = lower(btrim(v.prod_name)) AND prod.deleted_at IS NULL
+JOIN promotions p ON upper(p.code) = upper(v.code)
+JOIN products prod ON lower(btrim(prod.name)) = lower(btrim(v.prod_name)) AND prod.deleted_at IS NULL
 WHERE NOT EXISTS (
     SELECT 1 FROM discount_rules d WHERE d.promotion_id = p.id
 );

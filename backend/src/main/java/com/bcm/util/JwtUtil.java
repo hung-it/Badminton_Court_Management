@@ -15,10 +15,10 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Lớp tiện ích xử lý JWT.
- * - Sinh access token và refresh token.
- * - Xác minh token.
- * - Trích xuất các claim từ token.
+ * Utility class for JWT token operations
+ * - Generate access token and refresh token
+ * - Validate tokens
+ * - Extract claims from tokens
  */
 @Component
 public class JwtUtil {
@@ -40,9 +40,9 @@ public class JwtUtil {
     public static final String CLAIM_TOKEN_VERSION = "ver";
 
     /**
-     * Sinh access token cho người dùng đã xác thực với các claim typ, uid và roles.
-     * @param userDetails UserDetails của Spring Security
-     * @return Access token dạng JWT
+     * Generate access token for authenticated user with typ, uid, and roles claims
+     * @param userDetails Spring Security UserDetails
+     * @return JWT access token
      */
     public String generateAccessToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
@@ -65,9 +65,6 @@ public class JwtUtil {
         return createToken(claims, userDetails.getUsername(), accessTokenExpiration);
     }
 
-    /**
-     * Phát hành refresh token cho đúng danh tính nhằm cấp lại access token khi hết hạn.
-     */
     public String generateRefreshToken(com.bcm.security.UserPrincipal principal) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(CLAIM_TOKEN_TYPE, TOKEN_TYPE_REFRESH);
@@ -77,7 +74,7 @@ public class JwtUtil {
     }
 
     /**
-     * Tạo JWT với các claim và subject.
+     * Create JWT token with claims and subject
      */
     private String createToken(Map<String, Object> claims, String subject, Long expiration) {
         Date now = new Date();
@@ -93,7 +90,7 @@ public class JwtUtil {
     }
 
     /**
-     * Tạo khóa ký từ khóa bí mật.
+     * Get signing key from secret
      */
     private SecretKey getSignKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
@@ -101,8 +98,8 @@ public class JwtUtil {
     }
 
     /**
-     * Trích xuất email trong subject của token.
-     * @param token Token JWT
+     * Extract email (subject) from token
+     * @param token JWT token
      * @return Email
      */
     public String extractEmail(String token) {
@@ -110,16 +107,16 @@ public class JwtUtil {
     }
 
     /**
-     * Trích xuất thời điểm hết hạn của token.
-     * @param token Token JWT
-     * @return Thời điểm hết hạn
+     * Extract expiration date from token
+     * @param token JWT token
+     * @return Expiration date
      */
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
 
     /**
-     * Trích xuất một claim cụ thể từ token.
+     * Extract specific claim from token
      */
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
         final Claims claims = extractAllClaims(token);
@@ -127,7 +124,7 @@ public class JwtUtil {
     }
 
     /**
-     * Trích xuất tất cả claim của token.
+     * Extract all claims from token
      */
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
@@ -138,42 +135,42 @@ public class JwtUtil {
     }
 
     /**
-     * Kiểm tra token đã hết hạn chưa.
+     * Check if token is expired
      */
     private Boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
     }
 
     /**
-     * Xác minh token theo thông tin người dùng.
-     * @param token Token JWT
-     * @param userDetails UserDetails của Spring Security
-     * @return true nếu token hợp lệ
+     * Validate token against user details
+     * @param token JWT token
+     * @param userDetails Spring Security UserDetails
+     * @return true if valid
      */
     public Boolean validateToken(String token, UserDetails userDetails) {
         if (!(userDetails instanceof com.bcm.security.UserPrincipal principal) || !principal.isEnabled()
                 || principal.getTokenVersion() == null) return false;
         try {
             Claims claims = extractAllClaims(token);
-            // Refresh token theo định danh bất biến khi email đổi. Access token vẫn ràng buộc với subject của nó.
+            // Refresh follows immutable identity when an email changes; access still binds its subject.
             boolean subjectMatches = TOKEN_TYPE_REFRESH.equalsIgnoreCase(claims.get(CLAIM_TOKEN_TYPE, String.class))
                     || principal.getUsername().equals(claims.getSubject());
             return subjectMatches && !isTokenExpired(token)
                     && principal.getId().equals(claims.get(CLAIM_USER_ID, String.class))
                     && principal.getTokenVersion().equals(claims.get(CLAIM_TOKEN_VERSION, Long.class));
         } catch (io.jsonwebtoken.JwtException | IllegalArgumentException ex) {
-            // Từ chối các phiên bản cũ dùng timestamp và token thiếu mốc thu hồi hoặc có mốc sai định dạng.
+            // Legacy timestamp versions and malformed/missing epochs fail closed.
             return false;
         }
     }
 
     /**
-     * Xác minh token mà không cần thông tin người dùng.
-     * Kiểm tra chữ ký qua extractAllClaims() để từ chối token bị sửa,
-     * sau đó kiểm tra hết hạn. Token có chữ ký giả sẽ khiến
-     * parseSignedClaims() thất bại và kết quả kiểm tra là false.
-     * @param token Token JWT
-     * @return true nếu chữ ký hợp lệ và token chưa hết hạn
+     * Validate token (without user details)
+     * Verifies signature via extractAllClaims() to reject tampered tokens,
+     * then checks expiration. A token with a forged signature will fail
+     * parseSignedClaims() and return false.
+     * @param token JWT token
+     * @return true if signature is valid and not expired
      */
     public Boolean validateToken(String token) {
         try {
@@ -185,7 +182,7 @@ public class JwtUtil {
     }
 
     /**
-     * Trích xuất loại token từ claim typ.
+     * Extract token type (typ claim)
      */
     public String extractTokenType(String token) {
         try {
@@ -196,7 +193,7 @@ public class JwtUtil {
     }
 
     /**
-     * Trích xuất UUID người dùng từ claim uid.
+     * Extract user UUID from uid claim
      */
     public String extractUserId(String token) {
         try {
@@ -207,7 +204,7 @@ public class JwtUtil {
     }
 
     /**
-     * Trích xuất danh sách vai trò từ claim roles.
+     * Extract roles list from roles claim
      */
     @SuppressWarnings("unchecked")
     public java.util.List<String> extractRoles(String token) {
@@ -219,9 +216,9 @@ public class JwtUtil {
     }
 
     /**
-     * Kiểm tra token có phải access token hay không.
-     * Chấp nhận token có typ là ACCESS hoặc thiếu typ để tương thích ngược.
-     * Luôn từ chối token REFRESH.
+     * Check if token is an ACCESS token
+     * Accepts explicitly marked ACCESS tokens or tokens without typ claim (backward compatibility),
+     * but strictly rejects REFRESH tokens.
      */
     public Boolean isAccessToken(String token) {
         String typ = extractTokenType(token);
@@ -229,7 +226,7 @@ public class JwtUtil {
     }
 
     /**
-     * Kiểm tra token có được đánh dấu rõ là REFRESH hay không.
+     * Check if token is explicitly a REFRESH token
      */
     public Boolean isRefreshToken(String token) {
         String typ = extractTokenType(token);

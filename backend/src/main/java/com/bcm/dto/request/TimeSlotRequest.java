@@ -7,9 +7,6 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 
-/**
- * Giờ bắt đầu, kết thúc, tên và hệ số giá dùng khi quản lý khung giờ.
- */
 public record TimeSlotRequest(
         @NotNull LocalTime startTime,
         @NotNull LocalTime endTime,

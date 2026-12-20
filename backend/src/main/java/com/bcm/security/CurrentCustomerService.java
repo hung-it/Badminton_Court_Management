@@ -8,15 +8,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
-/** Dùng principal của chủ tài khoản đã xác thực, không tự phân tích JWT hay tạo hồ sơ còn thiếu. */
+/** Consumes the owner principal; never parses JWT or creates missing profiles. */
 @Service
 @RequiredArgsConstructor
 public class CurrentCustomerService {
     private final CustomerRepository customers;
 
-    /**
-     * Yêu cầu principal có quyền CUSTOMER và trả mã hồ sơ đang hoạt động gắn với tài khoản đó.
-     */
     @Transactional(readOnly = true)
     public UUID requireCustomerId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();

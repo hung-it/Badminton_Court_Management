@@ -27,9 +27,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Cần PostgreSQL dành riêng cho kiểm thử, đã khởi tạo bằng db/migration.sql.
- * Đặt BCM_TEST_DB_URL, BCM_TEST_DB_USERNAME và BCM_TEST_DB_PASSWORD để chạy.
- * Dữ liệu mẫu và thay đổi khi lưu được rollback sau mỗi bài. Không tự tạo schema.
+ * Requires a dedicated PostgreSQL database initialized with db/migration.sql.
+ * Set BCM_TEST_DB_URL, BCM_TEST_DB_USERNAME and BCM_TEST_DB_PASSWORD to run.
+ * Fixtures and persistence changes roll back after each test; schema is never generated.
  */
 @SpringBootTest
 @Transactional

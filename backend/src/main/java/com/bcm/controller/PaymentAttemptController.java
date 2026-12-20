@@ -16,9 +16,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-/**
- * Cung cấp API khởi tạo thanh toán cho một lượt đặt thuộc về khách đang đăng nhập.
- */
 @RestController
 @RequestMapping("/bookings/{bookingId}/payments")
 @RequiredArgsConstructor
@@ -26,9 +23,6 @@ import java.util.UUID;
 public class PaymentAttemptController {
     private final PaymentInitiationService service;
 
-    /**
-     * Nhận yêu cầu khởi tạo thanh toán trên lượt đặt, rồi trả đường dẫn hoặc dữ liệu cổng thanh toán.
-     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "Bearer Authentication")

@@ -7,9 +7,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * Dữ liệu dùng để yêu cầu khởi tạo một lần thanh toán cho lượt đặt.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

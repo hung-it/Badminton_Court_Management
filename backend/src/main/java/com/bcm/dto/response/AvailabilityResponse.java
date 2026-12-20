@@ -10,9 +10,6 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Kết quả lịch trống gồm sân, các khung có thể đặt và giá dùng để trình bày cho khách.
- */
 @Getter
 @AllArgsConstructor
 public class AvailabilityResponse {
@@ -20,9 +17,6 @@ public class AvailabilityResponse {
     private final LocalDate date;
     private final List<CourtAvailability> courts;
 
-    /**
-     * Thông tin một sân và tập khung giờ được trả cho bộ lọc lịch trống.
-     */
     @Getter
     @AllArgsConstructor
     public static class CourtAvailability {
@@ -32,9 +26,6 @@ public class AvailabilityResponse {
         private final List<SlotAvailability> slots;
     }
 
-    /**
-     * Trạng thái đặt được và dữ liệu giá của một khung giờ trên sân.
-     */
     @Getter
     @AllArgsConstructor
     public static class SlotAvailability {

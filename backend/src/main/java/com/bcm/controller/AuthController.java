@@ -16,10 +16,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST controller cho các endpoint xác thực.
- * - Đăng ký tài khoản mới.
- * - Đăng nhập.
- * - Làm mới access token.
+ * REST Controller for authentication endpoints
+ * - Register new user
+ * - Login user
+ * - Refresh access token
  */
 @RestController
 @RequestMapping("/auth")
@@ -31,9 +31,9 @@ public class AuthController {
     private final AuthService authService;
 
     /**
-     * Đăng ký tài khoản mới.
-     * @param request Thông tin đăng ký
-     * @return Phản hồi đăng nhập kèm các token JWT
+     * Register a new user
+     * @param request Registration details
+     * @return Login response with JWT tokens
      */
     @PostMapping("/register")
     @Operation(summary = "Register new user", description = "Atomically register User, CUSTOMER role and Customer profile using required fullName and phone and optional address")
@@ -50,9 +50,9 @@ public class AuthController {
     }
 
     /**
-     * Đăng nhập.
-     * @param request Thông tin đăng nhập
-     * @return Phản hồi đăng nhập kèm các token JWT
+     * Login user
+     * @param request Login credentials
+     * @return Login response with JWT tokens
      */
     @PostMapping("/login")
     @Operation(summary = "Login user", description = "Authenticate user and return JWT tokens")
@@ -62,9 +62,9 @@ public class AuthController {
     }
 
     /**
-     * Làm mới access token.
+     * Refresh access token
      * @param request Refresh token
-     * @return Access token và refresh token mới
+     * @return New access token and refresh token
      */
     @PostMapping("/refresh")
     @Operation(summary = "Refresh token", description = "Generate new access token using refresh token")

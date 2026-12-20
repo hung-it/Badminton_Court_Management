@@ -10,9 +10,6 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/**
- * Mặt hàng, số lượng và đơn giá nhập của một dòng trong phiếu nhập.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

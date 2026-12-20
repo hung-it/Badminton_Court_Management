@@ -52,7 +52,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** Dùng điều phối và controller thật, transaction PostgreSQL và ký VNPay tại chỗ, không gọi Internet. */
+/** Real orchestration/controller, PostgreSQL transactions and local VNPay signing; no internet calls. */
 @SpringBootTest(properties = {
         "booking.payment.vnpay.tmn-code=TEST1234",
         "booking.payment.vnpay.hash-secret=postgres-test-secret",
@@ -84,7 +84,7 @@ class PaymentInitiationPostgresTest {
     @MockBean(name = "bookingExpirationClock") private Clock clock;
     private UUID userId;
     private UUID customerId;
-    // Dữ liệu kiểm thử hồi quy vòng đời và xử lý đồng thời. Kiểm tra quyền sở hữu qua JWT thực nằm ở ca riêng.
+    // Lifecycle/concurrency regression fixture; real JWT ownership is covered separately.
     @org.springframework.boot.test.mock.mockito.MockBean
     private com.bcm.security.CurrentCustomerService currentCustomer;
     private UUID bookingId;
@@ -194,7 +194,7 @@ class PaymentInitiationPostgresTest {
                 connection.setAutoCommit(false);
                 try (var statement = connection.prepareStatement("SELECT id FROM bookings WHERE id = ? FOR UPDATE NOWAIT")) {
                     statement.setObject(1, bookingId);
-                    statement.executeQuery().close(); // Bài kiểm thử sẽ thất bại nếu luồng điều phối còn giữ khóa Booking.
+                    statement.executeQuery().close(); // would fail if orchestration still held the Booking lock
                 } finally { connection.rollback(); }
             }
             return call.callRealMethod();

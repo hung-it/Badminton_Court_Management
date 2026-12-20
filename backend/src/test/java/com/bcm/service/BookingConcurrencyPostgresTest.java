@@ -37,9 +37,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Dùng PostgreSQL thực, migration gốc và dữ liệu mẫu đã commit. Không mở transaction test bao ngoài hay giả lập repository.
- * Hai luồng MockMvc vào hai transaction service riêng. Một kết nối JDBC giữ khóa Court để cả hai phải chờ
- * cho đến khi pg_stat_activity xác nhận hai phiên DB độc lập đã đến truy vấn lấy khóa.
+ * Real PostgreSQL, original migration, committed fixtures; no outer test transaction or repository mocks.
+ * Two MockMvc worker threads enter separate service transactions. A JDBC holder keeps both waiting on
+ * Court locks until pg_stat_activity proves two independent database sessions reached the lock query.
  */
 @SpringBootTest(properties = {
         "spring.datasource.hikari.connection-init-sql=SET statement_timeout = '15s'"
@@ -66,7 +66,7 @@ class BookingConcurrencyPostgresTest {
 
     private UUID userId;
     private UUID customerId;
-    // Dữ liệu kiểm thử hồi quy vòng đời và xử lý đồng thời. Kiểm tra quyền sở hữu qua JWT thực nằm ở ca riêng.
+    // Lifecycle/concurrency regression fixture; real JWT ownership is covered separately.
     @org.springframework.boot.test.mock.mockito.MockBean
     private com.bcm.security.CurrentCustomerService currentCustomer;
     private UUID courtA;
@@ -123,7 +123,7 @@ class BookingConcurrencyPostgresTest {
 
     @Test
     void nonOverlappingTuplesOnSameCourtsBothSucceed() throws Exception {
-        // Hai truy vấn dùng cùng tập ngày và sân. Các tổ hợp ứng viên phải khớp chính xác từng bộ giá trị.
+        // Both queries have the same date/court sets; cross-product candidates must match exact tuples.
         var first = request(detail(courtA, DATE), detail(courtB, DATE.plusDays(1)));
         var second = request(detail(courtB, DATE), detail(courtA, DATE.plusDays(1)));
         assertThat(race(first, second)).containsExactly(201, 201);
@@ -217,11 +217,11 @@ class BookingConcurrencyPostgresTest {
                       AND lower(query) LIKE '%for%update%'
                     """, String.class);
             if (queries.size() == count) {
-                // Truy vấn SQL bị chặn chứng minh có khóa DB. Chỉ dùng chỉ mục duy nhất sẽ không qua bước kiểm tra này.
+                // Actual blocked SQL proves DB locking (a unique-index-only implementation fails this assertion).
                 assertThat(queries).allSatisfy(sql -> assertThat(sql.toLowerCase()).contains("order by"));
                 return;
             }
-            Thread.sleep(20); // Chỉ theo dõi trong kiểm thử với thời hạn cụ thể. Mã ứng dụng không dùng sleep hay khóa JVM.
+            Thread.sleep(20); // Test-only bounded observation; no sleeps or JVM locks in application code.
         }
         throw new AssertionError("Expected " + count + " independent PostgreSQL Court lock waiters");
     }

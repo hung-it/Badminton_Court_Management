@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Dữ liệu mẫu chỉ tồn tại trong phạm vi kết nối. Không thay đổi dữ liệu chạy thực tế trong schema public. */
+/** Connection-local fixtures only: no public runtime data is changed. */
 @EnabledIfEnvironmentVariable(named="BCM_TEST_DB_URL",matches="jdbc:postgresql:.*")
 class CourtBranchAssignmentPostgresTest {
     private final UUID branch=UUID.randomUUID(), otherBranch=UUID.randomUUID();

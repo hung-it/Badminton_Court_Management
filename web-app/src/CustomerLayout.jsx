@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, {useState} from 'react';
 import './customer-layout.css';
 
 export const assets = {
@@ -19,209 +19,72 @@ export const assets = {
   arrow: '/assets/877939c4-8deb-456f-b163-a776a12041d9.svg',
 };
 
-export function GuideIcon({ src, className = '' }) {
+export function GuideIcon({src, className = ''}) {
   return <img className={`guide-icon ${className}`} src={src} alt="" aria-hidden="true" />;
 }
 
-export function SupportBanner({ id = 'support-banner' }) {
-  return (
-    <section className="customer-support-banner" id={id} aria-label="Hỗ trợ khách hàng">
-      <GuideIcon src={assets.help} className="customer-support-icon" />
-      <div className="customer-support-copy">
-        <strong>Cần một chút trợ giúp?</strong>
-        <span>Gọi 1900 1000 (24/7) hoặc gửi tin nhắn cho chúng tôi.</span>
-      </div>
-      <a className="customer-support-action" href="tel:19001000">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
-          <path
-            d="M4.166 10H15.834M10 15.834L15.834 10L10 4.166"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        Liên hệ hỗ trợ
-      </a>
-    </section>
-  );
+export function SupportBanner({id = 'support-banner'}) {
+  return <section className="customer-support-banner" id={id} aria-label="Hỗ trợ khách hàng">
+    <GuideIcon src={assets.help} className="customer-support-icon"/>
+    <div className="customer-support-copy">
+      <strong>Cần một chút trợ giúp?</strong>
+      <span>Gọi 1900 1000 (24/7) hoặc gửi tin nhắn cho chúng tôi.</span>
+    </div>
+    <a className="customer-support-action" href="tel:19001000">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4.166 10H15.834M10 15.834L15.834 10L10 4.166" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      Liên hệ hỗ trợ
+    </a>
+  </section>;
 }
 
-export function GuideHeader({
-  session,
-  bookingCount,
-  bookingError,
-  bookingLoading,
-  onLogout,
-  activePage = 'guide',
-}) {
+export function GuideHeader({session, bookingCount, bookingError, bookingLoading, onLogout, activePage = 'guide'}) {
   const [profileOpen, setProfileOpen] = useState(false);
   const hasBookingError = Boolean(session && bookingError);
   const isBookingLoading = Boolean(session && bookingLoading);
   const fullName = session?.user?.fullName || 'Khách';
-  const initials = fullName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(-2)
-    .join('')
-    .toUpperCase();
+  const initials = fullName.split(/\s+/).map(part => part[0]).slice(-2).join('').toUpperCase();
 
-  return (
-    <header className="guide-header" id="page-top">
-      <div className="guide-utility-row">
-        <a className="guide-support-link" href="tel:19001000">
-          <GuideIcon src={assets.headset} /> Hỗ trợ: 1900 1000 <span>• 24/7</span>
-        </a>
-        <div className="guide-account-area">
-          <a
-            className="guide-bookings-link"
-            href="/my-bookings"
-            aria-label={
-              hasBookingError
-                ? 'Không tải được lịch đặt của tôi'
-                : isBookingLoading
-                  ? 'Đang tải lịch đặt của tôi'
-                  : `Lịch đặt của tôi, ${session ? Number(bookingCount) || 0 : 0} lịch`
-            }
-          >
-            <GuideIcon src={assets.calendarCheck} />
-            {' Lịch đặt của tôi '}
-            <b title={hasBookingError ? bookingError.message : undefined} aria-live="polite">
-              {!session
-                ? 0
-                : hasBookingError
-                  ? '!'
-                  : isBookingLoading
-                    ? '…'
-                    : Number(bookingCount) || 0}
-            </b>
-          </a>
-          {!session && (
-            <>
-              <a
-                href={`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-              >
-                Đăng nhập
-              </a>
-              <a href="/register">Đăng ký</a>
-            </>
-          )}
-          <span className="guide-divider" aria-hidden="true" />
-          <div className="guide-profile-wrap">
-            <button
-              className="guide-profile-button"
-              aria-expanded={session ? profileOpen : undefined}
-              onClick={() => session && setProfileOpen((value) => !value)}
-              disabled={!session}
-            >
-              <span className="guide-avatar">{initials || 'KH'}</span>
-              <span>{fullName}</span>
-              <GuideIcon src={assets.chevronDown} />
-            </button>
-            {profileOpen && session && (
-              <div className="guide-profile-menu">
-                <span>{session.user?.email}</span>
-                <a href="/profile">Thông tin cá nhân</a>
-                <button onClick={onLogout}>Đăng xuất</button>
-              </div>
-            )}
-          </div>
+  return <header className="guide-header" id="page-top">
+    <div className="guide-utility-row">
+      <a className="guide-support-link" href="tel:19001000"><GuideIcon src={assets.headset}/> Hỗ trợ: 1900 1000 <span>• 24/7</span></a>
+      <div className="guide-account-area">
+        <a className="guide-bookings-link" href="/my-bookings" aria-label={hasBookingError ? 'Không tải được lịch đặt của tôi' : isBookingLoading ? 'Đang tải lịch đặt của tôi' : `Lịch đặt của tôi, ${session ? Number(bookingCount) || 0 : 0} lịch`}><GuideIcon src={assets.calendarCheck}/> Lịch đặt của tôi <b title={hasBookingError ? bookingError.message : undefined} aria-live="polite">{!session ? 0 : hasBookingError ? '!' : isBookingLoading ? '…' : Number(bookingCount) || 0}</b></a>
+        {!session && <><a href={`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>Đăng nhập</a><a href="/register">Đăng ký</a></>}
+        <span className="guide-divider" aria-hidden="true" />
+        <div className="guide-profile-wrap">
+          <button className="guide-profile-button" aria-expanded={session ? profileOpen : undefined} onClick={() => session && setProfileOpen(value => !value)} disabled={!session}>
+            <span className="guide-avatar">{initials || 'KH'}</span><span>{fullName}</span><GuideIcon src={assets.chevronDown} />
+          </button>
+          {profileOpen && session && <div className="guide-profile-menu"><span>{session.user?.email}</span><a href="/profile">Thông tin cá nhân</a><button onClick={onLogout}>Đăng xuất</button></div>}
         </div>
       </div>
-      <div className="guide-main-nav">
-        <a className="guide-brand" href="/">
-          <GuideIcon src={assets.brand} className="guide-brand-mark" />
-          <span>
-            <strong>Sân cầu lông</strong>
-            <small>Đặt sân nhanh • Giá tốt • Gần bạn</small>
-          </span>
-        </a>
-        <nav className="guide-nav-links" aria-label="Điều hướng chính">
-          <a href="/">Trang chủ</a>
-          <a
-            className={activePage === 'courts' ? 'active' : ''}
-            href="/courts"
-            aria-current={activePage === 'courts' ? 'page' : undefined}
-          >
-            Sân cầu lông
-          </a>
-          <a
-            className={activePage === 'guide' ? 'active' : ''}
-            href="/guide"
-            aria-current={activePage === 'guide' ? 'page' : undefined}
-          >
-            Hướng dẫn
-          </a>
-          <a
-            className={activePage === 'contact' ? 'active' : ''}
-            href="/contact"
-            aria-current={activePage === 'contact' ? 'page' : undefined}
-          >
-            Liên hệ
-          </a>
-        </nav>
-        <a className="guide-cta" href="/courts#search-courts">
-          Đặt sân ngay
-        </a>
-      </div>
-    </header>
-  );
+    </div>
+    <div className="guide-main-nav">
+      <a className="guide-brand" href="/"><GuideIcon src={assets.brand} className="guide-brand-mark"/><span><strong>Sân cầu lông</strong><small>Đặt sân nhanh • Giá tốt • Gần bạn</small></span></a>
+      <nav className="guide-nav-links" aria-label="Điều hướng chính">
+        <a href="/">Trang chủ</a><a className={activePage === 'courts' ? 'active' : ''} href="/courts" aria-current={activePage === 'courts' ? 'page' : undefined}>Sân cầu lông</a><a className={activePage === 'guide' ? 'active' : ''} href="/guide" aria-current={activePage === 'guide' ? 'page' : undefined}>Hướng dẫn</a><a className={activePage === 'contact' ? 'active' : ''} href="/contact" aria-current={activePage === 'contact' ? 'page' : undefined}>Liên hệ</a>
+      </nav>
+        <a className="guide-cta" href="/courts#search-courts">Đặt sân ngay</a>
+    </div>
+  </header>;
 }
 
-export function GuideFooter({ activePage = 'guide' }) {
+export function GuideFooter({activePage = 'guide'}) {
   const contactTarget = activePage === 'contact' ? '#contact-top' : '/contact';
   const faqTarget = activePage === 'guide' ? '#faq' : '/guide#faq';
   const paymentTarget = activePage === 'guide' ? '#step-4' : '/guide#step-4';
-  const privacyTarget =
-    activePage === 'contact'
-      ? '#privacy-note'
-      : activePage === 'courts'
-        ? '/contact#privacy-note'
-        : '#support-banner';
-  return (
-    <footer className="guide-footer">
-      <div className="guide-footer-grid">
-        <div className="guide-footer-brand">
-          <a className="guide-brand" href="/">
-            <GuideIcon src={assets.brand} className="guide-brand-mark" />
-            <span>
-              <strong>Sân cầu lông</strong>
-              <small>Đặt sân nhanh • Giá tốt • Gần bạn</small>
-            </span>
-          </a>
-          <p>
-            Tìm sân phù hợp, hẹn hội bạn và quản lý lịch chơi dễ dàng. Mỗi trận cầu, một niềm vui.
-          </p>
-        </div>
-        <div>
-          <strong>Khám phá</strong>
-          <a href="/courts">Tìm sân cầu lông</a>
-          <a href="/my-bookings">Lịch đặt của tôi</a>
-          <a href="/guide">Hướng dẫn</a>
-          <a href={contactTarget}>Liên hệ</a>
-        </div>
-        <div>
-          <strong>Hỗ trợ</strong>
-          <a href={faqTarget}>Câu hỏi thường gặp</a>
-          <a href={faqTarget}>Chính sách hủy</a>
-          <a href={paymentTarget}>Phương thức thanh toán</a>
-          <a href={privacyTarget}>Bảo mật tài khoản</a>
-        </div>
-        <div>
-          <strong>Liên hệ</strong>
-          <a href="tel:19001000">Hỗ trợ: 1900 1000</a>
-          <a href="mailto:support@sancaulong.vn">support@sancaulong.vn</a>
-          <span>TP. Hồ Chí Minh</span>
-          <span>Đồng hành cùng bạn 24/7</span>
-        </div>
+  const privacyTarget = activePage === 'contact' ? '#privacy-note' : activePage === 'courts' ? '/contact#privacy-note' : '#support-banner';
+  return <footer className="guide-footer">
+    <div className="guide-footer-grid">
+      <div className="guide-footer-brand">
+        <a className="guide-brand" href="/"><GuideIcon src={assets.brand} className="guide-brand-mark"/><span><strong>Sân cầu lông</strong><small>Đặt sân nhanh • Giá tốt • Gần bạn</small></span></a>
+        <p>Tìm sân phù hợp, hẹn hội bạn và quản lý lịch chơi dễ dàng. Mỗi trận cầu, một niềm vui.</p>
       </div>
-      <div className="guide-footer-bottom">
-        <span>© {new Date().getFullYear()} Sân cầu lông. Tất cả quyền được bảo lưu.</span>
-        <div>
-          <a href={privacyTarget}>Chính sách bảo mật</a>
-          <a href={privacyTarget}>Điều khoản sử dụng</a>
-        </div>
-      </div>
-    </footer>
-  );
+      <div><strong>Khám phá</strong><a href="/courts">Tìm sân cầu lông</a><a href="/my-bookings">Lịch đặt của tôi</a><a href="/guide">Hướng dẫn</a><a href={contactTarget}>Liên hệ</a></div>
+      <div><strong>Hỗ trợ</strong><a href={faqTarget}>Câu hỏi thường gặp</a><a href={faqTarget}>Chính sách hủy</a><a href={paymentTarget}>Phương thức thanh toán</a><a href={privacyTarget}>Bảo mật tài khoản</a></div>
+      <div><strong>Liên hệ</strong><a href="tel:19001000">Hỗ trợ: 1900 1000</a><a href="mailto:support@sancaulong.vn">support@sancaulong.vn</a><span>TP. Hồ Chí Minh</span><span>Đồng hành cùng bạn 24/7</span></div>
+    </div>
+    <div className="guide-footer-bottom"><span>© {new Date().getFullYear()} Sân cầu lông. Tất cả quyền được bảo lưu.</span><div><a href={privacyTarget}>Chính sách bảo mật</a><a href={privacyTarget}>Điều khoản sử dụng</a></div></div>
+  </footer>;
 }
+

@@ -22,9 +22,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Cung cấp API tạo, xem và chỉnh sửa lượt đặt của khách. Cập nhật liên hệ và xử lý việc rời hoặc quay lại màn hình thanh toán.
- */
 @RestController
 @RequestMapping("/bookings")
 @RequiredArgsConstructor
@@ -39,9 +36,6 @@ public class BookingController {
     @org.springframework.beans.factory.annotation.Qualifier("bookingExpirationClock")
     private java.time.Clock expirationClock;
 
-    /**
-     * Trả mã hồ sơ khách được xác thực để frontend dùng khi tạo lượt đặt.
-     */
     @GetMapping("/customer-profile")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Resolve the current booking customer",
@@ -56,9 +50,6 @@ public class BookingController {
         return ApiResponse.success(new BookingCustomerResponse(currentCustomer.requireCustomerId()));
     }
 
-    /**
-     * Trả một trang lịch sử đặt sân của khách đang đăng nhập.
-     */
     @GetMapping
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "List booking history by customer",
@@ -81,9 +72,6 @@ public class BookingController {
         return ApiResponse.success(historyService.history(customerId, status, page, size));
     }
 
-    /**
-     * Trả chi tiết một lượt đặt thuộc về khách đang đăng nhập.
-     */
     @GetMapping("/{bookingId}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Get booking detail and payment history",
@@ -105,9 +93,6 @@ public class BookingController {
         return ApiResponse.success(historyService.detail(bookingId));
     }
 
-    /**
-     * Trả thông tin liên hệ được lưu riêng cho lượt đặt.
-     */
     @GetMapping("/{bookingId}/contact")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Read the owned booking contact", description = "Booking-specific name and phone, with legacy profile fallback. Email is read-only account data. 401 anonymous, 403 foreign booking, 404 missing booking.")
@@ -115,9 +100,6 @@ public class BookingController {
         return ApiResponse.success(modificationService.getContact(bookingId));
     }
 
-    /**
-     * Kiểm tra dữ liệu liên hệ từ frontend rồi yêu cầu cập nhật lượt đặt.
-     */
     @PatchMapping("/{bookingId}/contact")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Edit only name and phone for an owned checkout booking", description = "Only fullName (2–255 characters) and phone (10–20 digits) are accepted; email/unknown fields return 400. PENDING, unexpired and no payment attempts required (409 otherwise). Own CUSTOMER identity is enforced (401/403). Holds/prices/details/account profile and email are preserved.")
@@ -126,9 +108,6 @@ public class BookingController {
         return ApiResponse.success(modificationService.updateContact(bookingId, request));
     }
 
-    /**
-     * Nhận yêu cầu đổi ngày, sân hoặc khung chơi để dịch vụ kiểm tra và cập nhật.
-     */
     @PatchMapping("/{bookingId}/details")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Edit date and slots of an owned pending single-court booking", description = "Same court only. Multi-day bookings return 409 to preserve the entire schedule. Requires no payment attempts and an unexpired original deadline. Booking and Court locks plus unique slot index protect atomic replacement. Retained tuples keep snapshot prices; new tuples use current master prices rounded HALF_UP. Returns owned detail and authoritative total; never changes identity, payment state or deadline. 409 for unavailable slots, expiry, confirmed bookings or an existing payment attempt.")
@@ -137,9 +116,6 @@ public class BookingController {
         return ApiResponse.success(modificationService.updateDetails(bookingId, request));
     }
 
-    /**
-     * Báo dịch vụ rằng khách rời bước thanh toán để cập nhật mốc giữ chỗ.
-     */
     @PostMapping("/{bookingId}/checkout/leave")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Schedule release of an owned checkout hold", description = "Idempotent: retains the first deadline, min(now + 60 seconds, original expiresAt). PENDING/SUCCESS payment attempts and confirmed bookings are protected. No renewal or history deletion. Booking row lock serializes payment, resume, replacement and expiration.")
@@ -147,9 +123,6 @@ public class BookingController {
         return ApiResponse.success(checkoutHolds.leave(bookingId));
     }
 
-    /**
-     * Trả thông tin giữ chỗ liên quan khi khách chọn lại sân hoặc giờ chơi.
-     */
     @GetMapping("/{bookingId}/checkout/hold")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Inspect an owned checkout hold", description = "Legacy diagnostic endpoint: replaceable is always false. Held details never override public availability, even for the owner. No renewal, expiration or payment mutation. 403 foreign booking, 404 missing booking.")
@@ -157,9 +130,6 @@ public class BookingController {
         return ApiResponse.success(checkoutHolds.replacementHold(bookingId));
     }
 
-    /**
-     * Yêu cầu tiếp tục bước thanh toán khi khách mở lại lượt giữ chỗ.
-     */
     @PostMapping("/{bookingId}/checkout/resume")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Resume an owned checkout hold before release", description = "Idempotently clears the scheduled release only while still eligible. Due bookings are expired atomically, all their details released, and EXPIRED returned; payment cannot resume. Original expiresAt is never extended. Ownership errors return 403, missing booking 404.")
@@ -167,14 +137,11 @@ public class BookingController {
         return ApiResponse.success(checkoutHolds.resume(bookingId));
     }
 
-    /**
-     * Trả thời gian máy chủ, mốc hết hạn và trạng thái để frontend hiển thị đồng hồ.
-     */
     @GetMapping("/{bookingId}/checkout-clock")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Read owned booking deadline and server time", description = "No renewal or mutation. Local timestamps use the same clock as booking expiration.")
     public ApiResponse<java.util.Map<String, Object>> checkoutClock(@PathVariable UUID bookingId) {
-        var booking = historyService.detail(bookingId); // Kiểm tra người dùng đã xác thực có sở hữu lượt đặt sân.
+        var booking = historyService.detail(bookingId); // Enforce authenticated ownership.
         var result = new java.util.HashMap<String, Object>();
         result.put("serverTime", java.time.LocalDateTime.now(expirationClock));
         result.put("expiresAt", booking.expiresAt());
@@ -182,9 +149,6 @@ public class BookingController {
         return ApiResponse.success(result);
     }
 
-    /**
-     * Nhận và kiểm tra dữ liệu đặt sân, sau đó gọi giao dịch tạo lượt giữ chỗ.
-     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "Bearer Authentication")

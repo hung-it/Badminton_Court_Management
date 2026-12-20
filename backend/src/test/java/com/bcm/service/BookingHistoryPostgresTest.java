@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Dùng dữ liệu mẫu đã commit và transaction đọc thực của service. Không mở transaction test bao ngoài. */
+/** Committed fixtures and real read-only service transactions, no outer test transaction. */
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @AutoConfigureMockMvc
 @Import({BookingWebTestConfiguration.class, BookingHistoryPostgresTest.SnapshotProbe.class})
@@ -174,7 +174,7 @@ class BookingHistoryPostgresTest {
         UUID id = booking(customerA, BookingStatus.PENDING, NOW);
         addDetail(id, LocalDate.of(2026, 10, 5));
         UUID payment = payment(id, "VNPAY", "PENDING", NOW, null);
-        // Đã qua khoảng chờ thanh toán từ lâu nên giao dịch PENDING cũ không còn giữ sân.
+        // Far past the in-flight grace window, so the stale PENDING attempt no longer holds the court.
         jdbc.update("UPDATE bookings SET expires_at=? WHERE id=?", NOW.minusMinutes(6), id);
         assertThat(expiration.expireBooking(id)).isTrue();
         mvc.perform(get("/api/bookings/" + id).contextPath("/api"))

@@ -6,6 +6,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Sân và khách hàng luôn được xác định từ lượt đặt sân đã khóa. */
+/** Court and customer identity always come from the locked booking. */
 public record UpdateBookingRequest(@NotNull LocalDate bookingDate,
         @NotNull @Size(min = 1, max = 48) List<@NotNull UUID> timeSlotIds) { }

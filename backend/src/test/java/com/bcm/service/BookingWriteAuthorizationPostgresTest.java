@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Dùng bộ lọc JWT thật, tra principal và khách hàng từ DB, rồi commit trên PostgreSQL. */
+/** Real JWT filter, DB-backed principal/customer resolution and committed PostgreSQL transactions. */
 @SpringBootTest(properties = {
         "booking.expiration-enabled=false",
         "booking.payment.vnpay.tmn-code=TEST1234",

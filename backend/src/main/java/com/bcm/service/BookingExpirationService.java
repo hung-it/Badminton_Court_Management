@@ -12,9 +12,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Tìm lượt giữ chỗ cần xử lý, lấy khóa, kiểm tra lại thời hạn và xử lý hết hạn trong transaction riêng.
- */
 @Service
 public class BookingExpirationService {
     private final BookingRepository bookings;
@@ -23,9 +20,6 @@ public class BookingExpirationService {
     private final com.bcm.repository.PaymentTransactionRepository payments;
     private final PaymentInFlightPolicy inFlightPolicy;
 
-    /**
-     * Nhận repository và đồng hồ để kiểm tra hạn giữ chỗ trong từng transaction.
-     */
     public BookingExpirationService(BookingRepository bookings, BookingDetailRepository details,
                                     @Qualifier("bookingExpirationClock") Clock clock,
                                     com.bcm.repository.PaymentTransactionRepository payments,
@@ -37,21 +31,15 @@ public class BookingExpirationService {
         this.inFlightPolicy = inFlightPolicy;
     }
 
-    /**
-     * Chọn các lượt có khả năng đến hạn để bộ lập lịch xử lý theo lô.
-     */
     @Transactional(readOnly = true)
     public List<UUID> findCandidates() {
         return bookings.findExpirationCandidates(BookingStatus.PENDING, LocalDateTime.now(clock));
     }
 
-    /**
-     * Khóa và kiểm tra lại lượt đặt trước khi đổi trạng thái hết hạn và xóa chi tiết chiếm chỗ.
-     */
     @Transactional
     public boolean expireBooking(UUID bookingId) {
         var booking = bookings.findByIdForExpiration(bookingId).orElse(null);
-        // ID ứng viên chỉ dùng để tìm bản ghi. Đọc thời gian và trạng thái hiện tại sau khi khóa Booking.
+        // Candidate IDs are only hints. Read the current clock and state after acquiring the Booking lock.
         if (booking == null || booking.getStatus() != BookingStatus.PENDING) {
             return false;
         }
@@ -61,9 +49,9 @@ public class BookingExpirationService {
         if (payments.existsByBookingIdAndStatus(bookingId, com.bcm.entity.PaymentStatus.SUCCESS)) return false;
         if (!originalDue && (!checkoutDue || payments.existsByBookingIdAndStatus(bookingId, com.bcm.entity.PaymentStatus.PENDING)
                 || payments.existsByBookingIdAndStatus(bookingId, com.bcm.entity.PaymentStatus.SUCCESS))) return false;
-        // Khi quá hạn ban đầu mà thanh toán vẫn đang xử lý, cần giữ chỗ trong khoảng
-        // chờ để callback đến muộn từ cổng thanh toán vẫn chốt được lượt đặt, bảo đảm khách
-        // đã trả tiền vẫn có sân. Hết khoảng chờ, giao dịch cũ không còn giữ sân.
+        // A payment in flight past the original deadline must not be dropped: within the in-flight
+        // window keep the slot held so a late provider callback can still settle it (money kept = a
+        // reservation). Once the window passes, a stale attempt no longer holds the court.
         if (originalDue && inFlightPolicy.inFlight(booking, now)) return false;
         bookings.updateExpirationStatus(bookingId, BookingStatus.EXPIRED);
         details.deleteAllForExpiredBooking(bookingId);

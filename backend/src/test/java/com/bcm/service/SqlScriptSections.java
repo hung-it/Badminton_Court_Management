@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Các ca nâng cấp từ bản cũ chạy giai đoạn gốc lấy từ tệp SQL chuẩn. */
+/** Historical upgrade scenarios execute the original stage from the canonical SQL file. */
 final class SqlScriptSections {
     private SqlScriptSections() { }
 

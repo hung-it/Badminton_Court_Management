@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Định danh và hồ sơ khách hàng. ID người dùng và ID khách hàng là hai giá trị riêng. */
+/** Customer identity and profile; user and customer IDs are distinct. */
 @Entity
 @Table(name = "customers")
 @Getter

@@ -48,10 +48,10 @@ class RevenueBreakdownIntegrationTest {
         jdbc.update("UPDATE customers SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", deletedCustomer);
         UUID product = product("Badminton racket");
 
-        // Quý 1: 100.000 tiền sân và 30.000 tiền hàng, không có giảm giá.
+        // Q1: 100.000 court fee + 30.000 product line, no discount.
         UUID q1=invoice(customer, staff, "PAID", 100000, 30000, 0, 130000, "2040-03-31T23:59:59", false);
         line(q1,product("Q1 product"),3,10000,0);
-        // Quý 2: 200.000 tiền sân và 30.000 tiền hàng, giảm 5.000 trên dòng sản phẩm.
+        // Q2: 200.000 court fee + 30.000 product line with a 5.000 line discount.
         UUID invoiceId = invoice(customer, staff, "PAID", 200000, 30000, 5000, 225000, "2040-04-01T00:00:00", false);
         invoice(customer, staff, "DRAFT", 500000, 500000, 0, 1000000, "2040-04-02T00:00:00", false);
         invoice(customer, staff, "PAID", 700000, 700000, 0, 1400000, "2040-04-03T00:00:00", true);
@@ -72,7 +72,7 @@ class RevenueBreakdownIntegrationTest {
         assertThat(quarter.products()).filteredOn(row -> product.equals(row.productId())).singleElement()
                 .satisfies(row -> {
                     assertThat(row.totalQuantity()).isEqualByComparingTo("3");
-                    // Khoản giảm 5.000 đã được trừ khỏi giá trị phân bổ cho sản phẩm.
+                    // The 5.000 line discount is already deducted from the allocated product value.
                     assertThat(row.total()).isEqualByComparingTo("25000.00");
                 });
         assertThat(quarter.staff()).filteredOn(row -> row.staffId() == null).singleElement()
@@ -101,7 +101,7 @@ class RevenueBreakdownIntegrationTest {
         UUID customer = customer(user("split-customer@example.test"), "Customer Split");
         UUID product = product("Split product");
 
-        // 120.000 tiền sân, 3 dòng hàng trị giá 20.000 mỗi dòng và giảm 10.000 trên hóa đơn.
+        // 120.000 court fee + 3 x 20.000 product lines (60.000) minus a 10.000 invoice discount.
         UUID invoiceId = invoice(customer, staff, "PAID", 120000, 60000, 10000, 170000,
                 "2041-02-10T10:00:00", false);
         line(invoiceId, product, 3, 20000, 0);
@@ -131,7 +131,7 @@ class RevenueBreakdownIntegrationTest {
         UUID courtOne = court("Court One");
         UUID courtTwo = court("Court Two");
 
-        // Một lượt đặt gồm hai sân có giá đã chốt lần lượt là 200.000 và 100.000.
+        // One booking booked on two courts: 200.000 + 100.000 of booked price.
         UUID booking = booking(customer, "2041-05-01", 200000);
         bookingDetail(booking, courtOne, "2041-05-01", 120000);
         bookingDetail(booking, courtTwo, "2041-05-01", 80000);
@@ -140,7 +140,7 @@ class RevenueBreakdownIntegrationTest {
         jdbc.update("UPDATE invoices SET booking_id = ? WHERE id = ?", booking, invoiceId);
         line(invoiceId, product, 1, 50000, 0);
 
-        // Hóa đơn thứ hai có tiền sân nhưng không có chi tiết đặt sân.
+        // A second invoice carries a court fee without any booking detail.
         UUID invoiceWithoutBooking = invoice(customer, staff, "PAID", 30000, 0, 0, 30000,
                 "2041-05-02T09:00:00", false);
         jdbc.update("UPDATE invoices SET booking_id = NULL WHERE id = ?", invoiceWithoutBooking);

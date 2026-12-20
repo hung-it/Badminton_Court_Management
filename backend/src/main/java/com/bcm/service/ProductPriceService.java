@@ -9,80 +9,30 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.*;
 
-/**
- * Quản lý giá bán hiệu lực và việc duyệt giá mới, bảo đảm báo giá và bán hàng dùng giá được phép áp dụng.
- */
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Service @RequiredArgsConstructor
+@Transactional(readOnly=true)
 public class ProductPriceService {
-    private static final UUID IMPORT_CATEGORY =
-            UUID.nameUUIDFromBytes(
-                    "bcm:manual-import-category".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    private static final UUID IMPORT_CATEGORY=UUID.nameUUIDFromBytes("bcm:manual-import-category".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     private final ProductRepository products;
     private final CategoryRepository categories;
-
-    /**
-     * Đọc thông tin quản trị của sản phẩm và những mức giá liên quan.
-     */
     public boolean managed(UUID categoryId) {
-        return IMPORT_CATEGORY.equals(categoryId)
-                || categories
-                        .findById(categoryId)
-                        .map(c -> "Hàng nhập kho".equalsIgnoreCase(c.getCategoryName().strip()))
-                        .orElse(false);
+        return IMPORT_CATEGORY.equals(categoryId)||categories.findById(categoryId).map(c->"Hàng nhập kho".equalsIgnoreCase(c.getCategoryName().strip())).orElse(false);
     }
-
-    /**
-     * Chuẩn hóa dữ liệu giá hiện hành hoặc giá chờ duyệt để web quản trị hiển thị.
-     */
-    public Product describe(Product p) {
-        p.setPriceApprovalManaged(managed(p.getCategoryId()));
-        return p;
+    public Product describe(Product p){p.setPriceApprovalManaged(managed(p.getCategoryId()));return p;}
+    public void requireApproved(Product p){
+        if(managed(p.getCategoryId())&&p.getPrice().signum()<=0)throw new BadRequestException("Sản phẩm nhập kho chưa được duyệt giá niêm yết");
     }
-
-    /**
-     * Yêu cầu sản phẩm có giá được duyệt trước khi sử dụng cho giao dịch bán.
-     */
-    public void requireApproved(Product p) {
-        if (managed(p.getCategoryId()) && p.getPrice().signum() <= 0)
-            throw new BadRequestException("Sản phẩm nhập kho chưa được duyệt giá niêm yết");
+    public List<Product> sellable(){
+        var ids=new HashSet<UUID>();ids.add(IMPORT_CATEGORY);
+        categories.findAll().stream().filter(c->"Hàng nhập kho".equalsIgnoreCase(c.getCategoryName().strip())).forEach(c->ids.add(c.getId()));
+        return products.findByDeletedAtIsNullOrderByNameAsc().stream().filter(p->!ids.contains(p.getCategoryId())||p.getPrice().signum()>0).toList();
     }
-
-    /**
-     * Xác định sản phẩm hoặc dịch vụ đủ điều kiện xuất hiện trong danh sách bán hàng.
-     */
-    public List<Product> sellable() {
-        var ids = new HashSet<UUID>();
-        ids.add(IMPORT_CATEGORY);
-        categories.findAll().stream()
-                .filter(c -> "Hàng nhập kho".equalsIgnoreCase(c.getCategoryName().strip()))
-                .forEach(c -> ids.add(c.getId()));
-        return products.findByDeletedAtIsNullOrderByNameAsc().stream()
-                .filter(p -> !ids.contains(p.getCategoryId()) || p.getPrice().signum() > 0)
-                .toList();
-    }
-
-    /**
-     * Khóa bản ghi sản phẩm và duyệt mức giá theo yêu cầu quản trị.
-     */
     @Transactional
-    public Product approve(UUID id, BigDecimal price, int version) {
-        var product =
-                products.findByIdForPriceApproval(id)
-                        .filter(p -> p.getDeletedAt() == null)
-                        .orElseThrow(
-                                () -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
-        if (!managed(product.getCategoryId()))
-            throw new BadRequestException("Chỉ duyệt giá cho danh mục Hàng nhập kho");
-        if (!Objects.equals(version, product.getVersion()))
-            throw new DuplicateResourceException(
-                    "Giá hoặc tồn kho đã thay đổi; hãy tải lại sản phẩm");
-        if (price.signum() <= 0
-                || price.scale() > 2
-                || price.compareTo(new BigDecimal("99999999.99")) > 0)
-            throw new BadRequestException("Giá niêm yết phải lớn hơn 0 và tối đa 99.999.999,99đ");
-        product.setPrice(price);
-        return describe(products.saveAndFlush(product));
+    public Product approve(UUID id,BigDecimal price,int version){
+        var product=products.findByIdForPriceApproval(id).filter(p->p.getDeletedAt()==null).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy sản phẩm"));
+        if(!managed(product.getCategoryId()))throw new BadRequestException("Chỉ duyệt giá cho danh mục Hàng nhập kho");
+        if(!Objects.equals(version,product.getVersion()))throw new DuplicateResourceException("Giá hoặc tồn kho đã thay đổi; hãy tải lại sản phẩm");
+        if(price.signum()<=0||price.scale()>2||price.compareTo(new BigDecimal("99999999.99"))>0)throw new BadRequestException("Giá niêm yết phải lớn hơn 0 và tối đa 99.999.999,99đ");
+        product.setPrice(price);return describe(products.saveAndFlush(product));
     }
 }

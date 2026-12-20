@@ -8,7 +8,7 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import java.sql.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Toàn bộ dữ liệu mẫu nằm trong bảng TEMP riêng theo kết nối. Không ghi vào bảng public của hệ thống đang chạy. */
+/** All fixtures are connection-local TEMP tables; never writes to runtime public tables. */
 @EnabledIfEnvironmentVariable(named="BCM_TEST_DB_URL",matches="jdbc:postgresql:.*")
 class StatisticsStaffSearchPostgresTest {
  private static final String STAFF="f4e736e8-3069-5f8c-bf70-2b5fd9b96ace";

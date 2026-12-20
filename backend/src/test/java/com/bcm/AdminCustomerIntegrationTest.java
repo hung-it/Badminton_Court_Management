@@ -21,8 +21,8 @@ class AdminCustomerIntegrationTest {
  @jakarta.persistence.PersistenceContext jakarta.persistence.EntityManager entityManager;
  @Autowired com.bcm.repository.UserRepository users; @Autowired com.fasterxml.jackson.databind.ObjectMapper mapper; @Autowired AdminCustomerService service; @Autowired JdbcTemplate jdbc; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
  @org.junit.jupiter.api.BeforeEach void completeH2StaffReferenceForAccountQueries()throws Exception{
-  // Staff được khai báo chỉ với ID vì là thực thể tham chiếu. Chỉ bảng kiểm thử do H2 tạo
-  // mới cần bổ sung các cột hồ sơ vốn đã có trong PostgreSQL.
+  // Staff is deliberately an id-only reference entity. Only H2's generated test
+  // table needs the profile columns that already exist in PostgreSQL.
   try(var connection=jdbc.getDataSource().getConnection()){
    if(!"H2".equals(connection.getMetaData().getDatabaseProductName()))return;
   }
@@ -31,7 +31,7 @@ class AdminCustomerIntegrationTest {
   for(String role:java.util.List.of("ADMIN","STAFF","CUSTOMER"))
    jdbc.update("insert into roles(id,role_name,created_at) select ?,?,current_timestamp where not exists (select 1 from roles where role_name=?)",
      UUID.randomUUID(),role,role);
-  // Dữ liệu mẫu của hệ thống cũ. Khởi tạo dữ liệu thực tế hiện không tạo đăng nhập cho khách vãng lai.
+  // Historical fixture only; production seeding no longer creates a guest login.
   if(jdbc.queryForObject("select count(*) from users where email='guest@bcm.com'",Long.class)==0){
    UUID uid=UUID.randomUUID();
    jdbc.update("insert into users(id,email,password_hash,full_name,phone,created_at,updated_at,token_version) values (?,'guest@bcm.com',?,'Historical guest','0000000000',current_timestamp,current_timestamp,0)",uid,encoder.encode("TestOnly123!"));
@@ -142,7 +142,7 @@ class AdminCustomerIntegrationTest {
   assertThat(service.list("Customer fixture",0,"name").get("totalElements")).isEqualTo(1L);
   assertThat(service.list("0987654321",1,"created").get("customers")).isEqualTo(java.util.List.of());
   assertThatThrownBy(()->service.save(null,new AdminCustomerRequest("Guest",UUID.randomUUID()+"@guest.test","000 000 0000",null,"Password123!"))).isInstanceOf(com.bcm.exception.BadRequestException.class);
-  entityManager.clear(); // Kiểm tra độ chính xác của timestamp vừa lưu vào PostgreSQL từ dữ liệu thực tế trong DB, không dùng thực thể trong bộ nhớ đệm.
+  entityManager.clear(); // Validate freshly persisted PostgreSQL timestamp precision, not cached entities.
   String passwordHash=jdbc.queryForObject("select password_hash from users where id=?",String.class,uid);
   var login=mapper.readTree(mvc.perform(post("/auth/login").contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("email",email,"password","Password123!")))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
   mvc.perform(get("/users/me").header("Authorization","Bearer "+login.path("accessToken").asText())).andExpect(status().isOk());
@@ -244,7 +244,7 @@ class AdminCustomerIntegrationTest {
   int refreshStatus=mvc.perform(post("/auth/refresh").contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("refreshToken",session.path("refreshToken").asText())))).andReturn().getResponse().getStatus();
   mvc.perform(post("/auth/login").contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("email",email,"password","Password123!")))).andExpect(status().isOk());
   assertThat(jdbc.queryForObject("select token_version from users where id=?",Long.class,id)).isEqualTo(versionBefore);
-  // Endpoint cập nhật hồ sơ hiện có cũng phải giữ phiên đăng nhập đó.
+  // The existing customer-profile update route must preserve the same session too.
   mvc.perform(put("/admin/customers/"+profile).header("Authorization","Bearer "+adminToken).contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("fullName","Another display name","email",email,"phone","0912345678","address","Another address")))).andExpect(status().isOk());
   entityManager.clear();
   assertThat(jdbc.queryForObject("select token_version from users where id=?",Long.class,id)).isEqualTo(versionBefore);

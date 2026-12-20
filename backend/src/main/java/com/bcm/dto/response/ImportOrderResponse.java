@@ -12,9 +12,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Thông tin phiếu nhập, nhà cung cấp, tổng tiền và các dòng hàng gửi cho màn hình nhập kho.
- */
 @Data
 @Builder
 @NoArgsConstructor
@@ -32,9 +29,6 @@ public class ImportOrderResponse {
     private UUID updatedByUser;
     private List<ImportOrderDetail> details;
 
-    /**
-     * Chuyển phiếu nhập và các dòng mặt hàng sang cấu trúc phản hồi cho frontend.
-     */
     public static ImportOrderResponse from(ImportOrder order, List<ImportOrderDetail> details) {
         return ImportOrderResponse.builder()
                 .id(order.getId())

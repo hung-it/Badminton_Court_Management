@@ -19,7 +19,7 @@ class CourtNumberMigrationPostgresTest {
             try {
                 sql.execute("SET search_path TO "+schema+",public");
                 sql.execute(Files.readString(Path.of("../db/migration.sql")));
-                // Tái dựng các cột chi nhánh của phiên bản trước trên migration lịch sử giữ nguyên.
+                // Reconstruct the previous branch columns over the unchanged historical migration.
                 String legacy=upgrade("branches").substring(upgrade("court-numbers").length())
                         .replaceAll("\\bcourt_number\\b", "branch_court_number");
                 sql.execute(legacy);

@@ -27,25 +27,19 @@ import java.util.Map;
 /**
  * GlobalExceptionHandler
  *
- * <p>Xử lý ngoại lệ tập trung cho ứng dụng. Các ngoại lệ được chuyển thành
- * phản hồi theo cấu trúc ApiResponse.
+ * <p>Centralized exception handling cho toàn bộ application Bắt tất cả exceptions và trả về
+ * ApiResponse chuẩn
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /**
-     * Báo lỗi dữ liệu đầu vào khi Spring không đọc được JSON của yêu cầu.
-     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnreadableRequestBody(HttpMessageNotReadableException ex) {
         return ResponseEntity.badRequest().body(ApiResponse.error("Missing or invalid JSON request body"));
     }
 
-    /**
-     * Trả lỗi khi thiếu tham số bắt buộc trên URL hoặc chuỗi truy vấn.
-     */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiResponse<Void>> handleMissingRequestParameter(
             MissingServletRequestParameterException ex) {
@@ -53,9 +47,6 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Required query parameter: " + ex.getParameterName()));
     }
 
-    /**
-     * Báo tham số không đúng kiểu mà API cần, ví dụ UUID hoặc ngày không hợp lệ.
-     */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleRequestParameterTypeMismatch(
             MethodArgumentTypeMismatchException ex) {
@@ -63,7 +54,7 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Invalid query parameter: " + ex.getName()));
     }
 
-    /** Xử lý lỗi kiểm tra dữ liệu bằng @Valid, ví dụ lỗi @NotBlank, @Email và @Size. */
+    /** Handle validation errors (@Valid) Example: @NotBlank, @Email, @Size validation fails */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(
             MethodArgumentNotValidException ex) {
@@ -85,7 +76,7 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Validation failed", errors));
     }
 
-    /** Xử lý ResourceNotFoundException với mã 404 NOT FOUND. */
+    /** Handle ResourceNotFoundException Status: 404 NOT FOUND */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleResourceNotFoundException(
             ResourceNotFoundException ex, WebRequest request) {
@@ -93,7 +84,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error(ex.getMessage()));
     }
 
-    /** Xử lý DuplicateResourceException với mã 409 CONFLICT. */
+    /** Handle DuplicateResourceException Status: 409 CONFLICT */
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ApiResponse<Void>> handleDuplicateResourceException(
             DuplicateResourceException ex, WebRequest request) {
@@ -101,7 +92,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(ex.getMessage()));
     }
 
-    /** Xử lý BadRequestException với mã 400 BAD REQUEST. */
+    /** Handle BadRequestException Status: 400 BAD REQUEST */
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadRequestException(
             BadRequestException ex, WebRequest request) {
@@ -111,8 +102,8 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Xử lý DataIntegrityViolationException do vi phạm ràng buộc UNIQUE, FK hoặc CHECK.
-     * Trả về mã 409 CONFLICT.
+     * Handle DataIntegrityViolationException (Database constraint violations: UNIQUE, FK, CHECK)
+     * Status: 409 CONFLICT
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolationException(
@@ -120,7 +111,7 @@ public class GlobalExceptionHandler {
 
         String message = "Database constraint violation";
 
-        // Tạo thông báo dễ hiểu cho người dùng dựa trên tên ràng buộc.
+        // Extract user-friendly message from constraint name
         if (ex.getMessage() != null) {
             if (ex.getMessage().contains("uq_booking_slot")) {
                 message = "This time slot is already booked";
@@ -134,7 +125,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(message));
     }
 
-    /** Xử lý tài khoản bị khóa hoặc vô hiệu hóa với mã 401 UNAUTHORIZED. */
+    /** Handle Account Locked / Disabled Status: 401 UNAUTHORIZED */
     @ExceptionHandler({LockedException.class, DisabledException.class})
     public ResponseEntity<ApiResponse<Void>> handleAccountLockedException(
             Exception ex, WebRequest request) {
@@ -143,7 +134,7 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Tài khoản đã bị khóa."));
     }
 
-    /** Xử lý lỗi xác thực với mã 401 UNAUTHORIZED. */
+    /** Handle Authentication errors Status: 401 UNAUTHORIZED */
     @ExceptionHandler({AuthenticationException.class, BadCredentialsException.class})
     public ResponseEntity<ApiResponse<Void>> handleAuthenticationException(
             Exception ex, WebRequest request) {
@@ -152,7 +143,7 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Email hoặc mật khẩu không đúng."));
     }
 
-    /** Xử lý lỗi phân quyền với mã 403 FORBIDDEN. */
+    /** Handle Authorization errors (Access Denied) Status: 403 FORBIDDEN */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(
             AccessDeniedException ex, WebRequest request) {
@@ -164,7 +155,7 @@ public class GlobalExceptionHandler {
                                     + " resource"));
     }
 
-    /** Xử lý IllegalArgumentException với mã 400 BAD REQUEST. */
+    /** Handle IllegalArgumentException Status: 400 BAD REQUEST */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleIllegalArgumentException(
             IllegalArgumentException ex, WebRequest request) {
@@ -173,16 +164,13 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
-    /**
-     * Trả phản hồi xung đột khi thao tác đồng thời thay đổi dữ liệu đang xử lý.
-     */
     @ExceptionHandler({org.springframework.orm.ObjectOptimisticLockingFailureException.class})
     public ResponseEntity<ApiResponse<Void>> handleConcurrentUpdate(Exception ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.error("Dữ liệu đã thay đổi; hãy tải lại"));
     }
 
-    /** Xử lý các ngoại lệ chưa được bắt với mã 500 INTERNAL SERVER ERROR. */
+    /** Handle all other uncaught exceptions Status: 500 INTERNAL SERVER ERROR */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGlobalException(
             Exception ex, WebRequest request) {

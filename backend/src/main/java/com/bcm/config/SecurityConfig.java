@@ -24,8 +24,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Cấu hình xác thực bằng JWT, quản lý phiên phi trạng thái và tích hợp bộ lọc JWT.
- * Khai báo các endpoint công khai, endpoint cần bảo vệ và phân quyền theo vai trò.
+ * Security Configuration for JWT-based authentication - Stateless session management - JWT filter
+ * integration - Public and protected endpoints - Role-based access control
  */
 @Configuration
 @EnableWebSecurity
@@ -36,7 +36,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
 
-    /** Cấu hình chuỗi bộ lọc bảo mật. */
+    /** Configure security filter chain */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
@@ -58,7 +58,7 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
-                        // Endpoint công khai. Spring đã bỏ tiền tố /api trước khi đối chiếu đường dẫn.
+                        // Public endpoints (context path /api already stripped by Spring)
                         .requestMatchers(
                                 "/auth/**",
                                 "/health/**",
@@ -71,20 +71,20 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.GET, "/payments/vnpay/ipn", "/payments/vnpay/return").permitAll()
 
-                        // Nhân viên thu ngân chỉ được truy cập các endpoint đọc hóa đơn này.
+                        // Only these read-only invoice routes are available to cashiers.
                         .requestMatchers(HttpMethod.GET, "/analytics/invoices", "/analytics/invoices/*").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/analytics/invoices", "/analytics/invoices/**").hasRole("ADMIN")
 
-                        // Endpoint dành riêng cho quản trị viên.
+                        // Admin-only endpoints
                         .requestMatchers("/admin/**").hasRole("ADMIN")
 
-                        // Endpoint dành cho nhân viên.
+                        // Staff endpoints
                         .requestMatchers("/staff/**").hasAnyRole("ADMIN", "STAFF")
 
-                        // Endpoint dành cho khách hàng.
+                        // Customer endpoints
                         .requestMatchers("/customer/**").hasAnyRole("ADMIN", "STAFF", "CUSTOMER")
 
-                        // Các yêu cầu còn lại đều cần xác thực.
+                        // All other requests require authentication
                         .anyRequest().authenticated())
                 .sessionManagement(
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -95,13 +95,13 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** Bean băm mật khẩu bằng BCrypt. */
+    /** Password encoder bean using BCrypt */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    /** Trình cung cấp xác thực dùng UserDetailsService và PasswordEncoder. */
+    /** Authentication provider with UserDetailsService and PasswordEncoder */
     @Bean
     public AuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
@@ -110,7 +110,7 @@ public class SecurityConfig {
         return authProvider;
     }
 
-    /** Bean quản lý quá trình xác thực. */
+    /** Authentication manager bean */
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config)
             throws Exception {

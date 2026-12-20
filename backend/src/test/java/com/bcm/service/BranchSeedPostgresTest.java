@@ -81,7 +81,7 @@ class BranchSeedPostgresTest {
     @Test void restoresThirtyFiveFromFiftyAndRetainsBookedAndOtherFkReferencedGeneratedCourts() throws Exception {
         isolated(sql->{
             sql.execute(upgrade("branches"));legacyCatalog(sql);recreatePreviousFifty(sql);
-            // Cũng phải tìm và giữ một phụ thuộc riêng có CASCADE.
+            // A separate dependency with CASCADE must be discovered and preserved as well.
             sql.execute("CREATE TABLE fixture_court_dependency(court_id uuid REFERENCES courts(id) ON DELETE CASCADE)");
             sql.execute("INSERT INTO fixture_court_dependency SELECT id FROM courts WHERE court_code=20106");
             sql.execute("INSERT INTO users(email,password_hash,full_name,phone) VALUES('generated@fixture.test','test','Test','0900000000')");
@@ -119,7 +119,7 @@ class BranchSeedPostgresTest {
     }
 
     @Test void consolidatedComposeSequenceCreatesCatalogAndRepeatsWithoutChanges() throws Exception {
-        // Schema riêng thứ hai chạy đúng theo phần còn lại của các tệp khởi tạo được mount qua Compose.
+        // A second isolated schema follows exactly the remaining Compose init mounts.
         String schema="branch_clean_"+UUID.randomUUID().toString().replace("-","");
         try(var connection=DriverManager.getConnection(System.getenv("BCM_TEST_DB_URL"),System.getenv("BCM_TEST_DB_USERNAME"),System.getenv("BCM_TEST_DB_PASSWORD"));var sql=connection.createStatement()) {
             sql.execute("CREATE SCHEMA "+schema);

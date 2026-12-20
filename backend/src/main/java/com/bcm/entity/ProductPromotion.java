@@ -5,9 +5,6 @@ import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * Ánh xạ chương trình khuyến mãi sản phẩm, phạm vi hiệu lực và thông tin quản trị chương trình.
- */
 @Entity
 @Table(name = "promotions")
 @Getter

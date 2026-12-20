@@ -7,7 +7,7 @@ import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Hồi quy P2.1: cố định đồng hồ nghiệp vụ theo múi giờ đã cấu hình, độc lập với múi giờ JVM. */
+/** P2.1 regression: the business clock must be pinned to the configured zone, not the JVM TZ. */
 class BookingExpirationConfigTest {
 
     @Test
@@ -22,7 +22,7 @@ class BookingExpirationConfigTest {
                 .isEqualTo(ZoneId.of("UTC"));
         Clock clock = new BookingExpirationConfig().bookingExpirationClock("Asia/Ho_Chi_Minh");
         assertThat(clock.withZone(ZoneId.of("UTC")).getZone()).isEqualTo(ZoneId.of("UTC"));
-        // withZone không được làm thay đổi đồng hồ cố định ban đầu.
+        // withZone must not mutate the pinned clock.
         assertThat(clock.getZone()).isEqualTo(ZoneId.of("Asia/Ho_Chi_Minh"));
     }
 }

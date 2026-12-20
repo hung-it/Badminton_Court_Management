@@ -121,8 +121,8 @@ class ProductPromotionIntegrationTest {
         var request=cart(10); request.put("discount_amount",1);
         int count=jdbc.queryForObject("select count(*) from invoices",Integer.class);
         mvc.perform(post("/pos/sales").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(TestActors.admin(jdbc))).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(request))).andExpect(status().isBadRequest());
-        // Lỗi đã bắt từ service xảy ra cùng transaction với bài test. Công cụ kiểm chứng kiểm tra rollback
-        // bằng transaction của yêu cầu PostgreSQL thật, thay vì đọc transaction đang chia sẻ.
+        // A caught service failure joins this test transaction; rollback is checked with a real
+        // PostgreSQL request transaction by the live verifier, not by reading this shared transaction.
         assertThat(jdbc.queryForObject("select count(*) from invoices",Integer.class)).isEqualTo(count);
     }
 

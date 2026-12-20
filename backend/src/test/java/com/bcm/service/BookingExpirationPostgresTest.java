@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Dùng PostgreSQL thực và dữ liệu mẫu đã commit. Chỉ giả lập Clock, dùng repository và khóa DB thật. */
+/** Real PostgreSQL and committed fixtures; only the Clock is mocked, never repositories or DB locks. */
 @SpringBootTest(properties = {
         "booking.expiration-enabled=true",
         "booking.expiration-check-interval=PT24H",
@@ -143,7 +143,7 @@ class BookingExpirationPostgresTest {
 
     @Test
     void nullDeadlineAndMissingBookingAreSafeNoOps() {
-        // Ràng buộc chk_pending_expires chặn bản ghi PENDING có hạn NULL. Giữ nguyên ràng buộc gốc.
+        // PENDING+NULL cannot be inserted under chk_pending_expires; keep the original constraint intact.
         UUID id = seed(BookingStatus.PAID, null, 1);
         assertThat(expiration.expireBooking(id)).isFalse();
         assertThat(expiration.expireBooking(UUID.randomUUID())).isFalse();
@@ -246,7 +246,7 @@ class BookingExpirationPostgresTest {
                     statement.setObject(1, id);
                     statement.executeQuery().close();
                 }
-                // Gây timeout khóa DB thực lúc DELETE, sau khi UPDATE đã chạy. Không thay đổi schema hoặc gắn móc kiểm thử vào mã production.
+                // Real database lock timeout at DELETE, after UPDATE has executed. No schema/test hooks in production.
                 assertThatThrownBy(() -> new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
                     jdbc.execute("SET LOCAL lock_timeout = '300ms'");
                     expiration.expireBooking(id);
@@ -273,7 +273,7 @@ class BookingExpirationPostgresTest {
             assertThat(runnable.getTarget()).isSameAs(job);
             assertThat(runnable.getMethod().getName()).isEqualTo("expireDueBookings");
         });
-        // Gọi trực tiếp tác vụ đã đăng ký. Trì hoãn lần chạy đầu PT24H để kiểm tra không phụ thuộc thời điểm.
+        // Invoke the registered job directly; PT24H initial delay avoids timing-dependent assertions.
         job.expireDueBookings();
         assertState(first, BookingStatus.EXPIRED, 0);
         assertState(second, BookingStatus.EXPIRED, 0);

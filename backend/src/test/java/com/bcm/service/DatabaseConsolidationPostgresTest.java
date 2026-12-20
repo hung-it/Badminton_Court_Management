@@ -10,7 +10,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static com.bcm.service.SqlScriptSections.*;
 
-/** So sánh thứ tự khởi tạo cũ với các tệp khởi tạo đã hợp nhất trên PostgreSQL. */
+/** Compares the previous bootstrap order with the consolidated entry points on PostgreSQL. */
 @EnabledIfEnvironmentVariable(named="BCM_TEST_DB_URL",matches="jdbc:postgresql:.*")
 class DatabaseConsolidationPostgresTest {
     private String scalar(Statement sql,String query) throws Exception {
@@ -28,8 +28,8 @@ class DatabaseConsolidationPostgresTest {
                     sql.execute("SET search_path TO "+schema+",public");
                     sql.execute(Files.readString(Path.of("../db/migration.sql")));
                     sql.execute(upgrade("court-numbers"));
-                    // Migration cũ tự sinh UUID. Dùng cùng bộ định danh giả lập
-                    // trong cả hai schema riêng để so sánh được từng bản ghi mẫu và khóa ngoại.
+                    // The historical migration generates UUIDs. Use the same synthetic identities
+                    // in both isolated schemas so every fixture and foreign key can be compared.
                     sql.execute("UPDATE courts SET id=md5('consolidation:court:'||court_code)::uuid");
                     sql.execute("UPDATE time_slots SET id=md5('consolidation:slot:'||start_time)::uuid");
                     sql.execute("INSERT INTO users(id,email,password_hash,full_name,phone) VALUES ('aaaaaaaa-0000-4000-8000-000000000001','preserve@test.invalid','test','History','0900000000')");

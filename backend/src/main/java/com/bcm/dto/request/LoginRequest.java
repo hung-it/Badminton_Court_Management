@@ -9,7 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO cho yêu cầu đăng nhập.
+ * DTO for user login request
  */
 @Data
 @NoArgsConstructor

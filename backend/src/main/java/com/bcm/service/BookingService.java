@@ -29,9 +29,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Tạo lượt đặt và chi tiết trong một transaction. Khóa tài nguyên, kiểm tra trùng lịch và chốt giá từ dữ liệu phía máy chủ.
- */
 @Service
 public class BookingService {
     private final BookingRepository bookings;
@@ -46,9 +43,6 @@ public class BookingService {
     private final CheckoutHoldService checkoutHolds;
     private final BookingPromotionService promotions;
 
-    /**
-     * Nhận repository, đồng hồ và các dịch vụ cần để kiểm tra, chốt giá và lưu lượt đặt.
-     */
     public BookingService(BookingRepository bookings, BookingDetailRepository details,
                           CustomerRepository customers, CourtRepository courts,
                           TimeSlotRepository timeSlots, Validator validator,
@@ -71,9 +65,6 @@ public class BookingService {
         }
     }
 
-    /**
-     * Xác thực chủ lượt, khóa dữ liệu liên quan, kiểm tra trùng khung giờ rồi tạo lượt giữ chỗ và chốt giá.
-     */
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request) {
         if (request == null) {
@@ -93,8 +84,8 @@ public class BookingService {
             }
         }
 
-        // Thứ tự văn bản UUID chuẩn khớp với thứ tự UUID của PostgreSQL. ORDER BY quyết định thứ tự lấy khóa.
-        // Khóa Booking trước rồi đến các Court, cùng thứ tự với sửa lượt đặt, kết toán, thanh toán và xử lý hết hạn.
+        // Canonical UUID text order matches PostgreSQL UUID order. SQL ORDER BY controls lock acquisition.
+        // Booking -> Courts is the same order used by checkout modification and payment/expiration.
         if (request.getReplacesBookingId() != null) {
             checkoutHolds.lockReplacement(request.getReplacesBookingId());
         }
@@ -102,9 +93,9 @@ public class BookingService {
                 .distinct().sorted(Comparator.comparing(UUID::toString)).toList();
         var courtById = courts.findAllForBookingWithLock(courtIds)
                 .stream().collect(Collectors.toMap(Court::getId, Function.identity()));
-        // Lượt đặt mới không giải phóng lượt giữ chỗ trước đó. Chỉ hạn giải phóng hoặc hết hạn
-        // của chính lượt đó mới giải phóng được. Chỉ mục duy nhất trên khung giờ chặn trùng cho mọi khách.
-        // Dùng lại transaction và cách khóa của luồng đặt nhiều sân. Kiểm tra chi nhánh từ các sân đã khóa.
+        // A new booking never releases an earlier hold. Only its own release/expiry
+        // deadline can do that; the unique slot index rejects overlap for every customer.
+        // Existing multi-court transaction/locking is reused. Branch validation uses locked courts.
         UUID branchId = request.getBranchId();
         if (branchId == null) {
             branchId = courtById.values().stream().map(Court::getBranchId).filter(java.util.Objects::nonNull).findFirst().orElse(null);
@@ -115,7 +106,7 @@ public class BookingService {
                 throw new BadRequestException("All courts must belong to the selected active branch");
             }
         }
-        // Chưa nạp Court trước truy vấn lấy khóa này. Các kiểm tra bên dưới dùng trạng thái sau khi khóa.
+        // No Court is loaded before this lock query; validation below uses the locked state.
         Customer customer = customers.findById(trustedCustomerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found: " + trustedCustomerId));
         var slotById = timeSlots.findForBookingWithLock(request.getDetails().stream()
@@ -148,7 +139,7 @@ public class BookingService {
                     .isAfter(LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Asia/Ho_Chi_Minh")))) {
                 throw new BadRequestException("Booking time must be in the future (Asia/Ho_Chi_Minh)");
             }
-            // Quy tắc chốt giá: làm tròn từng chi tiết theo HALF_UP đến 2 chữ số thập phân rồi mới cộng.
+            // Snapshot policy: round each detail HALF_UP to scale 2 before summing.
             BigDecimal price = court.getBasePrice().multiply(slot.getPriceMultiplier())
                     .setScale(2, RoundingMode.HALF_UP);
             requireMoneyFits(price);
@@ -162,7 +153,7 @@ public class BookingService {
             total = total.add(price);
         }
         requireMoneyFits(total);
-        // Kiểm tra lại sau khi khóa tất cả Court. Chi tiết đã có vẫn chiếm chỗ dù lượt đặt ở trạng thái nào.
+        // Re-check after acquiring all Court locks. Existing details block regardless of header status/expiry.
         var dates = request.getDetails().stream().map(CreateBookingRequest.Detail::getBookingDate).distinct().toList();
         var slotIds = request.getDetails().stream().map(CreateBookingRequest.Detail::getTimeSlotId).distinct().toList();
         for (var occupied : details.findOccupiedSlotsForBooking(dates, courtIds, slotIds)) {
@@ -172,31 +163,25 @@ public class BookingService {
         }
         booking.setCourtFee(total);
         promotions.automatic(booking);
-        // TIMESTAMP không kèm múi giờ. Dùng giờ địa phương của ứng dụng như các trường kiểm toán hiện có.
+        // TIMESTAMP without timezone: use the application local clock, as existing audit fields do.
         booking.setExpiresAt(LocalDateTime.now(clock).plus(holdDuration));
         bookings.save(booking);
-        // Flush kiểm tra ràng buộc của chỉ mục duy nhất trước khi trả kết quả. Có lỗi thì rollback cả lượt đặt lẫn chi tiết.
+        // Flush verifies the unique-index fallback before returning; any failure rolls back header and details.
         details.saveAllAndFlush(bookingDetails);
         return new BookingResponse(booking.getId(), booking.getStatus(), total, booking.getExpiresAt(),
                 bookingDetails.stream().map(d -> new BookingResponse.Detail(d.getBookingDate(),
                         d.getCourt().getId(), d.getTimeSlot().getId(), d.getPrice())).toList());
     }
 
-    // NUMERIC(10,2) chứa tối đa 99,999,999.99. Kiểm tra bằng precision của BigDecimal đếm sai
-    // số chữ số có nghĩa và có thể lọt giá trị DB từ chối, dẫn đến mã 500 thay vì 400.
+    // NUMERIC(10,2) holds at most 99,999,999.99; a BigDecimal "precision" check miscounts
+    // significant digits and would pass values the database rejects (-> 500 instead of 400).
     private static final BigDecimal MONEY_MAX = new BigDecimal("99999999.99");
 
-    /**
-     * Chặn tiền sân vượt giới hạn lưu trữ trước khi ghi xuống PostgreSQL.
-     */
     private void requireMoneyFits(BigDecimal amount) {
         if (amount.compareTo(MONEY_MAX) > 0) {
             throw new BadRequestException("Booking price exceeds NUMERIC(10,2) capacity");
         }
     }
 
-    /**
-     * Khóa kết hợp sân, ngày và khung giờ để phát hiện lựa chọn trùng.
-     */
     private record SlotKey(LocalDate date, UUID courtId, UUID timeSlotId) { }
 }

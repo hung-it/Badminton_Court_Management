@@ -20,9 +20,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Cung cấp API bán tại quầy, báo giá đơn, quản lý hóa đơn nháp và xác nhận đã thu tiền sân.
- */
 @RestController
 @RequestMapping("/pos")
 @RequiredArgsConstructor
@@ -30,15 +27,7 @@ import java.util.Map;
 public class PosController {
 
     private final com.bcm.service.CourtPromotionService promotionPrograms;
-
-    /**
-     * Trả danh sách chương trình khuyến mãi mà màn hình POS có thể tra cứu.
-     */
-    @GetMapping("/promotion-programs")
-    public ApiResponse<?> promotionPrograms() {
-        return ApiResponse.success(promotionPrograms.programs(true));
-    }
-
+    @GetMapping("/promotion-programs") public ApiResponse<?> promotionPrograms(){return ApiResponse.success(promotionPrograms.programs(true));}
     private final PosService posService;
     private final com.bcm.service.PosDraftService drafts;
     private final com.bcm.service.ProductPriceService productPrices;
@@ -48,120 +37,62 @@ public class PosController {
 
     private final com.bcm.service.BookingPromotionService bookingPromotions;
 
-    /**
-     * Trả một trang hóa đơn nháp với các bộ lọc đã chọn tại quầy.
-     */
     @GetMapping("/drafts")
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "List persisted unmerged POS drafts",
-            description =
-                    "ADMIN/STAFF can recover drafts across reload/login. Snapshot prices; optional booking UUID/search, page>=0, size 1..100. Read only; cancellation uses the existing atomic cancel endpoint.")
+    @io.swagger.v3.oas.annotations.Operation(summary="List persisted unmerged POS drafts", description="ADMIN/STAFF can recover drafts across reload/login. Snapshot prices; optional booking UUID/search, page>=0, size 1..100. Read only; cancellation uses the existing atomic cancel endpoint.")
     public ApiResponse<com.bcm.dto.response.PosDraftPage> drafts(
-            @org.springframework.web.bind.annotation.RequestParam(required = false)
-                    java.util.UUID bookingId,
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String search,
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(drafts.list(bookingId, search, page, size));
+            @org.springframework.web.bind.annotation.RequestParam(required=false) java.util.UUID bookingId,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="") String search,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="0") int page,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="20") int size) {
+        return ApiResponse.success(drafts.list(bookingId,search,page,size));
     }
-
-    /**
-     * Nhận yêu cầu áp dụng ưu đãi vào tiền sân khi nhân viên thao tác tại quầy.
-     */
     @PostMapping("/bookings/{id}/promotion")
-    public ApiResponse<?> courtPromotion(
-            @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+    public ApiResponse<?> courtPromotion(@org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
             @Valid @RequestBody com.bcm.dto.request.BookingPromotionRequest request) {
-        return ApiResponse.success(bookingPromotions.staffApply(id, request.code()));
+        return ApiResponse.success(bookingPromotions.staffApply(id,request.code()));
     }
 
-    /**
-     * Thông tin nhân viên dùng để xác nhận đã nhận khoản tiền sân tại quầy.
-     */
     public record CounterReceiptRequest(
-            @jakarta.validation.constraints.NotNull
-                    @jakarta.validation.constraints.Pattern(regexp = "CASH|VNPAY")
-                    String paymentMethod,
-            boolean paymentConfirmed,
-            @jakarta.validation.constraints.DecimalMin("0.00")
-                    java.math.BigDecimal expectedAmount) {}
-
-    /**
-     * Yêu cầu ghi nhận đã thu tiền sân bằng phương thức tại quầy được cho phép.
-     */
+        @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Pattern(regexp="CASH|VNPAY") String paymentMethod,
+        boolean paymentConfirmed,
+        @jakarta.validation.constraints.DecimalMin("0.00") java.math.BigDecimal expectedAmount) {}
     @PostMapping("/bookings/{id}/receive")
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Thu tiền sân tại quầy",
-            description =
-                    "ADMIN/STAFF xác nhận thực nhận tiền cho booking PENDING chưa hết hạn, chưa có giao dịch thanh toán. CASH hoặc VNPAY thủ công, paymentConfirmed=true; số tiền lấy từ booking.finalAmount. expectedAmount tùy chọn để đối chiếu số tiền nhân viên đã thấy trong cùng khóa booking; khác trả 409 và không ghi biên nhận. Web Admin luôn gửi expectedAmount. Retry không tạo biên nhận thứ hai. Đơn đã có lần thanh toán online phải xử lý theo luồng giao dịch đó.")
-    public ApiResponse<?> receive(
-            @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
-            @Valid @RequestBody CounterReceiptRequest request) {
-        return ApiResponse.success(
-                bookingPromotions.staffReceive(
-                        id,
-                        request.paymentMethod(),
-                        request.paymentConfirmed(),
-                        request.expectedAmount()));
+    @io.swagger.v3.oas.annotations.Operation(summary="Thu tiền sân tại quầy", description="ADMIN/STAFF xác nhận thực nhận tiền cho booking PENDING chưa hết hạn, chưa có giao dịch thanh toán. CASH hoặc VNPAY thủ công, paymentConfirmed=true; số tiền lấy từ booking.finalAmount. expectedAmount tùy chọn để đối chiếu số tiền nhân viên đã thấy trong cùng khóa booking; khác trả 409 và không ghi biên nhận. Web Admin luôn gửi expectedAmount. Retry không tạo biên nhận thứ hai. Đơn đã có lần thanh toán online phải xử lý theo luồng giao dịch đó.")
+    public ApiResponse<?> receive(@org.springframework.web.bind.annotation.PathVariable java.util.UUID id,@Valid @RequestBody CounterReceiptRequest request) {
+        return ApiResponse.success(bookingPromotions.staffReceive(id,request.paymentMethod(),request.paymentConfirmed(),request.expectedAmount()));
     }
 
-    /**
-     * Trả các sản phẩm hoặc dịch vụ có thể bán tại quầy.
-     */
     @GetMapping("/products")
     public ApiResponse<List<com.bcm.entity.Product>> products() {
         return ApiResponse.success(productPrices.sellable());
     }
 
-    /**
-     * Trả danh sách ưu đãi mà POS dùng để báo giá hoặc hiển thị tùy chọn.
-     */
     @GetMapping("/product-promotions")
     public ApiResponse<List<com.bcm.dto.response.ProductPromotionResponse>> promotions() {
         return ApiResponse.success(productPromotions.list());
     }
 
-    /**
-     * Tra người mua theo từ khóa hoặc thông tin khách hàng.
-     */
     @GetMapping("/customers")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getCustomers(
-            @org.springframework.web.bind.annotation.RequestParam(required = false) String phone) {
-        return ResponseEntity.ok(ApiResponse.success(posService.buyers(phone)));
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getCustomers(@org.springframework.web.bind.annotation.RequestParam(required=false) String phone) {
+        return ResponseEntity.ok(ApiResponse.success(
+                posService.buyers(phone)));
     }
 
-    /**
-     * Nhận yêu cầu hủy hóa đơn nháp theo mã.
-     */
     @PostMapping("/sales/{id}/cancel")
-    public ApiResponse<Invoice> cancelDraft(
-            @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
+    public ApiResponse<Invoice> cancelDraft(@org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         return ApiResponse.success(posService.cancelDraft(id));
     }
 
-    /**
-     * Nhận đơn bán và chuyển cho dịch vụ xử lý hóa đơn, tồn kho và khoản thu.
-     */
     @PostMapping("/sales")
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Lưu đơn POS",
-            description =
-                    "idempotencyKey UUID bắt buộc cho /sales; retry giữ nguyên key/body. Bán lẻ yêu cầu paymentConfirmed=true và CASH/VNPAY thủ công; reference tùy chọn. Gắn Booking chỉ tạo DRAFT, payment_method NULL, trừ kho ngay; hủy nháp hoàn kho một lần. staffId không quyết định actor. promotionCode tùy chọn là mã khuyến mãi PRODUCT. Khi nhập mã, kiểm tra tổng số lượng giỏ và hiệu lực; áp tỷ lệ cho các mặt hàng trong đơn, không cần mặt hàng gốc. Chọn ưu đãi tốt nhất mỗi dòng, không cộng dồn và không thay đổi tiền sân. Kiểm tra lại khi lưu.")
+    @io.swagger.v3.oas.annotations.Operation(summary="Lưu đơn POS",description="idempotencyKey UUID bắt buộc cho /sales; retry giữ nguyên key/body. Bán lẻ yêu cầu paymentConfirmed=true và CASH/VNPAY thủ công; reference tùy chọn. Gắn Booking chỉ tạo DRAFT, payment_method NULL, trừ kho ngay; hủy nháp hoàn kho một lần. staffId không quyết định actor. promotionCode tùy chọn là mã khuyến mãi PRODUCT. Khi nhập mã, kiểm tra tổng số lượng giỏ và hiệu lực; áp tỷ lệ cho các mặt hàng trong đơn, không cần mặt hàng gốc. Chọn ưu đãi tốt nhất mỗi dòng, không cộng dồn và không thay đổi tiền sân. Kiểm tra lại khi lưu.")
     public ResponseEntity<ApiResponse<Invoice>> sell(@Valid @RequestBody PosSaleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Bán hàng thành công", posService.sell(request)));
     }
 
-    /**
-     * Tính thử giá đơn bán trước khi nhân viên xác nhận giao dịch.
-     */
     @PostMapping("/quote")
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Báo giá POS",
-            description =
-                    "promotionCode được kiểm tra phía server. Mã sai, hết hạn hoặc không đủ điều kiện trả 400. Không nhập mã vẫn tự áp dụng ưu đãi PRODUCT tốt nhất.")
-    public ApiResponse<com.bcm.dto.response.PosQuoteResponse> quote(
-            @Valid @RequestBody PosSaleRequest request) {
+    @io.swagger.v3.oas.annotations.Operation(summary="Báo giá POS",description="promotionCode được kiểm tra phía server. Mã sai, hết hạn hoặc không đủ điều kiện trả 400. Không nhập mã vẫn tự áp dụng ưu đãi PRODUCT tốt nhất.")
+    public ApiResponse<com.bcm.dto.response.PosQuoteResponse> quote(@Valid @RequestBody PosSaleRequest request) {
         return ApiResponse.success(posService.quote(request));
     }
 }

@@ -8,7 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
 import java.util.UUID;
 
-/** Định danh tham chiếu thực dành riêng cho kiểm thử. Vẫn dùng CurrentStaffService và các bước kiểm tra tài khoản. */
+/** Real test-only reference identities. No bypass of CurrentStaffService or account checks. */
 public final class TestActors {
     private TestActors() { }
 

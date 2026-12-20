@@ -49,9 +49,9 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-/** Dùng khóa, chờ ràng buộc duy nhất và commit thật trên PostgreSQL với phiên độc lập, không có transaction test bao ngoài hay sleep.
- * Spy tạm dừng service thật sau khi SQL thay đổi dữ liệu, trong transaction và trước khi proxy commit.
- * pg_stat_activity xác nhận có tranh chấp khóa thật. Latch điều khiển thứ tự, timeout chỉ phục vụ chẩn đoán lỗi.
+/** Real PostgreSQL locks/unique waits/commits, independent worker sessions, no outer test transaction or sleeps.
+ * Test spies pause real services AFTER SQL mutations, inside the transaction but BEFORE the proxy commits.
+ * pg_stat_activity confirms actual contention; latches control ordering, timeouts only diagnose failures.
  */
 @SpringBootTest(properties = {
         "booking.payment.enabled-methods=VNPAY",
@@ -220,7 +220,7 @@ class PaymentCallbackConcurrencyPostgresTest {
                     + "AND lower(query) LIKE ? AND (?=0 OR ?=ANY(pg_blocking_pids(pid)))",
                     Integer.class, "%" + queryFragment + "%", blockerPid, blockerPid);
             if (pids.size() == count) { assertThat(pids.stream().distinct().count()).isEqualTo(count); return; }
-            Thread.yield(); // Quan sát trạng thái DB thực, không dùng thời gian chờ để sắp xếp thứ tự xảy ra của các thao tác đồng thời.
+            Thread.yield(); // Observation of actual DB state, never time-based race scheduling.
         }
         throw new AssertionError("Expected " + count + " PostgreSQL waiters on " + queryFragment);
     }
@@ -288,7 +288,7 @@ class PaymentCallbackConcurrencyPostgresTest {
             awaitWaiters("update payment_transactions", 1, callbackGate.pid.get());
             assertThat(callbackPids.stream().distinct().count()).isEqualTo(2);
             assertThat(winner.isDone() || loser.isDone()).isFalse();
-            assertThat(snapshot(0)).isEqualTo(beforeWinner); // Trước commit, không xác nhận thành công và kết nối khác chưa thấy thay đổi SQL.
+            assertThat(snapshot(0)).isEqualTo(beforeWinner); // no success acknowledgment or visible SQL before commit
             callbackGate.release.countDown();
             assertHandled(winner.get(20, TimeUnit.SECONDS), firstMethod, "00");
             var rejected = loser.get(20, TimeUnit.SECONDS); assertHandled(rejected, secondMethod, "99");
@@ -296,7 +296,7 @@ class PaymentCallbackConcurrencyPostgresTest {
             assertSettled(0, "14226112"); assertThat(snapshot(1)).isEqualTo(beforeLoser);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM payment_transactions WHERE transaction_id='14226112'", Integer.class)).isEqualTo(1);
             var winnerState = snapshot(0);
-            assertHandled(callback(second), secondMethod, "99"); // Xử lý lại yêu cầu gặp xung đột vẫn cho kết quả nhất quán.
+            assertHandled(callback(second), secondMethod, "99"); // collision replay remains deterministic
             assertThat(snapshot(0)).isEqualTo(winnerState); assertThat(snapshot(1)).isEqualTo(beforeLoser);
         } finally { callbackGate.release.countDown(); shutdown(workers); }
     }
@@ -309,7 +309,7 @@ class PaymentCallbackConcurrencyPostgresTest {
         try {
             var paid = workers.submit(() -> callback(payload)); callbackGate.awaitHeld();
             instant.set(NOW.plusMinutes(5).atZone(clock.getZone()).toInstant());
-            assertThat(expiration.findCandidates()).contains(bookings[0]); // Snapshot đã commit vẫn có trạng thái PENDING.
+            assertThat(expiration.findCandidates()).contains(bookings[0]); // committed snapshot is still PENDING
             var expired = workers.submit(() -> expiration.expireBooking(bookings[0]));
             awaitWaiters("from bookings", 1, callbackGate.pid.get());
             assertThat(paid.isDone() || expired.isDone()).isFalse(); callbackGate.release.countDown();
@@ -323,7 +323,7 @@ class PaymentCallbackConcurrencyPostgresTest {
     @EnumSource(value = PaymentMethod.class, names = "VNPAY")
     void expirationLockWinsAndCallbackCannotReviveOrRecreateSlots(PaymentMethod method) throws Exception {
         var payload = payload(0, method, "14226112"); var before = snapshot(0);
-        // Quá khoảng chờ thanh toán, giao dịch PENDING cũ không còn giữ sân nên luồng hết hạn có thể giải phóng chỗ.
+        // Past the in-flight window the lingering PENDING attempt is stale, so expiration may release the slot.
         instant.set(NOW.plusMinutes(11).atZone(clock.getZone()).toInstant());
         var workers = Executors.newFixedThreadPool(2); expirationGate = new Gate(bookings[0]);
         try {
@@ -351,7 +351,7 @@ class PaymentCallbackConcurrencyPostgresTest {
             lockBooking(holder, 0);
             try {
                 var paid = workers.submit(() -> callback(payload)); awaitWaiters("from bookings", 1, 0);
-                assertThat(paid.isDone()).isFalse(); // Quá khoảng chờ thanh toán, xác nhận thu tiền đã đến muộn và không thể chốt lượt đặt.
+                assertThat(paid.isDone()).isFalse(); // Past the in-flight window the receipt is stale and cannot settle.
                 instant.set(NOW.plusMinutes(11).atZone(clock.getZone()).toInstant());
                 holder.commit(); assertHandled(paid.get(20, TimeUnit.SECONDS), method, "99");
                 assertThat(callbackOutcomes).containsExactly(LATE_EXPIRED);
@@ -359,7 +359,7 @@ class PaymentCallbackConcurrencyPostgresTest {
                 assertThat(after.payment.get("note").toString()).contains("RECONCILIATION_REQUIRED");
                 before.payment.put("note", after.payment.get("note"));
                 assertThat(after).isEqualTo(before);
-                assertSlotAvailability(0, false); // Luồng hết hạn vẫn chịu trách nhiệm xóa. Callback không sửa chi tiết đặt sân.
+                assertSlotAvailability(0, false); // expiration still owns removal; callback does not mutate details
             } finally { holder.rollback(); shutdown(workers); }
         }
     }
@@ -376,10 +376,10 @@ class PaymentCallbackConcurrencyPostgresTest {
             }
             try {
                 var paid = workers.submit(() -> callback(payload));
-                awaitWaiters("from payment_transactions", 1, 0); // Callback đang giữ khóa Booking và chờ khóa Payment.
+                awaitWaiters("from payment_transactions", 1, 0); // callback already holds Booking, waits on Payment
                 assertThat(callbackPids).hasSize(1);
                 var expired = workers.submit(() -> expiration.expireBooking(bookings[0]));
-                awaitWaiters("from bookings", 1, callbackPids.peek()); // Phiên của callback thực sự nắm khóa Booking.
+                awaitWaiters("from bookings", 1, callbackPids.peek()); // actual Booking lock belongs to callback session
                 assertThat(paid.isDone() || expired.isDone()).isFalse();
                 holder.commit();
                 assertHandled(paid.get(20, TimeUnit.SECONDS), method, "00");

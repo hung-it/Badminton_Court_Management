@@ -13,7 +13,7 @@ import java.sql.Statement;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
-/** Dùng PostgreSQL thật, schema riêng cho từng ca và các tệp migration, seed thực tế. */
+/** Real PostgreSQL, isolated schema per case, using the actual migration and seed files. */
 @EnabledIfEnvironmentVariable(named = "BCM_TEST_DB_URL", matches = "jdbc:postgresql:.*")
 class CourtDistrictsSeedPostgresTest {
     private static String file(String name) throws Exception {
@@ -122,7 +122,7 @@ class CourtDistrictsSeedPostgresTest {
             sql.execute(seed("court-metadata"));
             assertThat(scalar(sql,"SELECT count(*) FROM courts WHERE address LIKE '%mô phỏng%' AND position(district in address)>0")).isEqualTo("15");
             assertThat(scalar(sql,"SELECT count(DISTINCT type) FROM courts")).isEqualTo("2");
-            // Đối chiếu mọi cột ban đầu. Chỉ cho phép thay đổi address và updated_at.
+            // Compare all original columns; only address/updated_at are permitted to change.
             assertThat(protectedSnapshot(sql)).isEqualTo(before);
             String first=scalar(sql,"SELECT jsonb_agg(to_jsonb(c) ORDER BY id)::text FROM courts c");
             sql.execute(seed("court-metadata"));

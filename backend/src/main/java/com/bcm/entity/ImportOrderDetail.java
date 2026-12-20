@@ -12,9 +12,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * Ánh xạ từng mặt hàng trên phiếu nhập với số lượng và đơn giá nhập đã ghi nhận.
- */
 @Entity
 @Table(name = "import_order_details")
 @EntityListeners(AuditingEntityListener.class)

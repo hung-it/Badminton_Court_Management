@@ -24,9 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Ghép sân, khung giờ và tình trạng chiếm chỗ để trả lịch trống và giá theo ngày.
- */
 @Service
 public class AvailabilityService {
 
@@ -35,9 +32,6 @@ public class AvailabilityService {
     private final BookingDetailRepository bookingDetailRepository;
     private final Clock clock;
 
-    /**
-     * Nhận các thành phần phụ thuộc và cấu hình dùng cho nghiệp vụ của lớp.
-     */
     public AvailabilityService(CourtRepository courts, TimeSlotRepository slots, BookingDetailRepository details,
                                @Qualifier("bookingExpirationClock") Clock clock) {
         this.courtRepository = courts;
@@ -46,9 +40,6 @@ public class AvailabilityService {
         this.clock = clock;
     }
 
-    /**
-     * Tính lịch trống và giá theo ngày từ các sân, khung giờ và chi tiết lượt đặt đang chiếm chỗ.
-     */
     @Transactional(readOnly = true)
     public AvailabilityResponse getAvailability(LocalDate date, UUID courtId) {
         if (date == null) {
@@ -65,7 +56,7 @@ public class AvailabilityService {
 
         List<TimeSlot> timeSlots = timeSlotRepository.findByDeletedAtIsNullOrderByStartTimeAscEndTimeAscIdAsc();
         Map<UUID, Map<UUID, com.bcm.entity.BookingStatus>> occupiedByCourt = new HashMap<>();
-        // Chi tiết đặt sân đã lưu vẫn chiếm khung giờ ngay cả khi lượt đặt hết hạn hoặc ngừng hoạt động.
+        // A persisted detail occupies the slot even when its header is expired or inactive.
         for (BookingDetailRepository.OccupiedSlot slot : bookingDetailRepository.findOccupiedSlots(date, courtId)) {
             occupiedByCourt.computeIfAbsent(slot.getCourtId(), id -> new HashMap<>())
                     .put(slot.getTimeSlotId(), slot.getBookingStatus());
@@ -86,14 +77,11 @@ public class AvailabilityService {
         return new AvailabilityResponse(date, result);
     }
 
-    /**
-     * Đọc các khung đã bị chiếm để loại khỏi danh sách có thể đặt.
-     */
     private String occupancy(com.bcm.entity.BookingStatus status, boolean future) {
         if (status == null) return future ? "AVAILABLE" : "PAST";
         return switch (status) {
             case PENDING -> "HELD";
-            case EXPIRED -> "BLOCKED"; // Không hiển thị khung giờ còn bản ghi trong chỉ mục duy nhất là đang trống.
+            case EXPIRED -> "BLOCKED"; // Never advertise a retained unique-index tuple as free.
             default -> "BOOKED";
         };
     }

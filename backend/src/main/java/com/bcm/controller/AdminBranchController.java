@@ -13,9 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Cung cấp danh sách cơ sở cho quản trị viên và thao tác thay đổi trạng thái hoạt động của cơ sở.
- */
 @RestController
 @RequestMapping("/admin/branches")
 @RequiredArgsConstructor
@@ -24,18 +21,12 @@ import java.util.UUID;
 public class AdminBranchController {
     private final BranchService branchService;
 
-    /**
-     * Trả danh sách cơ sở quản trị, gồm trạng thái hoạt động của từng cơ sở.
-     */
     @GetMapping
     @Operation(summary = "Lấy tất cả chi nhánh (gồm cả hoạt động và đóng cửa)")
     public ApiResponse<List<BranchResponse>> listAll() {
         return ApiResponse.success(branchService.listAll());
     }
 
-    /**
-     * Nhận trạng thái cơ sở mới và chuyển yêu cầu cho dịch vụ chi nhánh.
-     */
     @PatchMapping("/{id}/status")
     @Operation(summary = "Cập nhật hoặc đổi trạng thái chi nhánh")
     public ApiResponse<BranchResponse> updateStatus(
@@ -53,9 +44,6 @@ public class AdminBranchController {
         return ApiResponse.success(branchService.updateStatus(id, active));
     }
 
-    /**
-     * Tiếp nhận phiên bản dùng PUT của thao tác cập nhật trạng thái cơ sở.
-     */
     @PutMapping("/{id}/status")
     @Operation(summary = "Cập nhật hoặc đổi trạng thái chi nhánh (PUT)")
     public ApiResponse<BranchResponse> updateStatusPut(
@@ -64,9 +52,6 @@ public class AdminBranchController {
         return updateStatus(id, body);
     }
 
-    /**
-     * Chuyển đổi trạng thái hoạt động theo hợp đồng API quản trị chi nhánh.
-     */
     @PostMapping("/{id}/toggle-status")
     @Operation(summary = "Đổi trạng thái chi nhánh (Toggle)")
     public ApiResponse<BranchResponse> toggleStatus(@PathVariable UUID id) {

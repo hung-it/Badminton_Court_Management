@@ -14,18 +14,8 @@ export default function HomePage() {
   const [timeSlots, setTimeSlots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [holdDurationSeconds, setHoldDurationSeconds] = useState(null);
-  useEffect(() => {
-    let active = true;
-    fetchBookingPolicy()
-      .then((p) => {
-        if (active) setHoldDurationSeconds(p?.holdDurationSeconds);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [holdDurationSeconds,setHoldDurationSeconds]=useState(null);
+  useEffect(()=>{let active=true;fetchBookingPolicy().then(p=>{if(active)setHoldDurationSeconds(p?.holdDurationSeconds)}).catch(()=>{});return()=>{active=false}},[]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,7 +60,7 @@ export default function HomePage() {
 
       <HomeSteps />
       <HomeTestimonials />
-      <HomeFaq holdDurationSeconds={holdDurationSeconds} />
+      <HomeFaq holdDurationSeconds={holdDurationSeconds}/>
     </>
   );
 }

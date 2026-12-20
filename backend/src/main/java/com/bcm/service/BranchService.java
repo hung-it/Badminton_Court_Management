@@ -14,9 +14,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Tra cứu cơ sở và sân thuộc cơ sở. Điều phối thay đổi trạng thái hoạt động của cơ sở.
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -24,9 +21,6 @@ public class BranchService {
     private final BranchRepository branches;
     private final CourtRepository courts;
 
-    /**
-     * Trả danh sách cơ sở đang hoạt động để khách chọn sân.
-     */
     public List<BranchResponse> list() {
         var counts = courts.findByDeletedAtIsNullOrderByCourtCodeAsc().stream()
             .filter(c -> c.getBranchId() != null && c.getStatus() == CourtStatus.AVAILABLE && c.getBasePrice().signum() > 0)
@@ -36,9 +30,6 @@ public class BranchService {
             .toList();
     }
 
-    /**
-     * Trả danh sách cơ sở chưa xóa, gồm cả cơ sở tạm ngừng, cho quản trị.
-     */
     public List<BranchResponse> listAll() {
         var counts = courts.findByDeletedAtIsNullOrderByCourtCodeAsc().stream()
             .filter(c -> c.getBranchId() != null && c.getBasePrice().signum() > 0)
@@ -48,26 +39,17 @@ public class BranchService {
             .toList();
     }
 
-    /**
-     * Trả các sân thuộc cơ sở được yêu cầu sau khi đối chiếu trạng thái cơ sở.
-     */
     public List<Court> courts(UUID branchId) {
         if (!branches.existsByIdAndActiveTrueAndDeletedAtIsNull(branchId)) throw new ResourceNotFoundException("Branch not found");
         return courts.findByBranchIdAndDeletedAtIsNullOrderByBranchCourtNumberAsc(branchId).stream()
             .filter(c -> (c.getStatus() == CourtStatus.AVAILABLE || c.getStatus() == CourtStatus.MAINTENANCE) && c.getBasePrice().signum() > 0).toList();
     }
 
-    /**
-     * Cho biết một cơ sở có đang mở để nhận lượt đặt mới.
-     */
     public boolean isBranchActive(UUID branchId) {
         if (branchId == null) return false;
         return courts.isBranchActive(branchId);
     }
 
-    /**
-     * Đổi trạng thái hoạt động của cơ sở theo thao tác quản trị.
-     */
     @Transactional
     public BranchResponse updateStatus(UUID branchId, Boolean active) {
         Branch branch = branches.findByIdAndDeletedAtIsNull(branchId)

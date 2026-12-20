@@ -10,9 +10,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Chi tiết của một lượt đặt trong lịch sử khách, gồm các khung sân và thông tin liên quan.
- */
 @Schema(description = "Read-only booking snapshot. Expiration deletes details but preserves courtFee and payments")
 public record BookingHistoryDetailResponse(UUID bookingId, UUID customerId, BookingStatus status,
         BigDecimal courtFee, @Schema(nullable = true) LocalDateTime expiresAt, LocalDateTime createdAt, LocalDateTime updatedAt,
@@ -21,9 +18,6 @@ public record BookingHistoryDetailResponse(UUID bookingId, UUID customerId, Book
         List<Payment> payments, BigDecimal discountAmount, BigDecimal finalAmount,
         String promotionCode, String requestedVoucher) {
 
-    /**
-     * Dòng lịch sử ghi sân, ngày chơi, khung giờ và giá đã lưu cho lượt đặt.
-     */
     @Schema(name = "BookingHistorySlot", description = "Snapshot price; display names/times use current master data")
     public record Detail(UUID detailId, LocalDate bookingDate, UUID courtId, UUID timeSlotId, BigDecimal price,
                          Integer courtNumber, String courtName, java.time.LocalTime startTime,
@@ -32,9 +26,6 @@ public record BookingHistoryDetailResponse(UUID bookingId, UUID customerId, Book
                          String branchName, String district, String address, com.bcm.entity.CourtType type,
                          @Schema(description = "Stable global business code; never a local court label") Integer courtCode) { }
 
-    /**
-     * Thông tin giao dịch thanh toán được hiển thị trong chi tiết lịch sử đặt sân.
-     */
     @Schema(name = "BookingPaymentHistory", description = "Actual payment status, independent of booking status")
     public record Payment(UUID paymentAttemptId, PaymentMethod paymentMethod, PaymentStatus paymentStatus,
                           BigDecimal amount,

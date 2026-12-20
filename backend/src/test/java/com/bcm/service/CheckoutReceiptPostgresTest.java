@@ -19,7 +19,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Chỉ chạy khi được bật rõ ràng. Dữ liệu mẫu giới hạn theo UUID. Không đặt lại bảng hay dữ liệu khởi tạo. */
+/** Explicit opt-in; UUID-owned fixtures only. Never resets tables or seeds. */
 @org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @SpringBootTest(properties={"booking.auto-checkout.enabled=false","booking.expiration-enabled=false","bcm.seed.enabled=false","spring.jpa.show-sql=false","logging.level.org.hibernate.SQL=OFF","logging.level.org.springframework.security=ERROR"})
 @EnabledIfEnvironmentVariable(named="BCM_INVOICE_DEV_DB_URL", matches="jdbc:postgresql:.*")
@@ -473,7 +473,7 @@ class CheckoutReceiptPostgresTest {
         assertThat(report.products().stream().map(r->r.total()).reduce(BigDecimal.ZERO,BigDecimal::add)).isEqualByComparingTo("8000");
         assertThat(report.courts().stream().map(r->r.total()).reduce(BigDecimal.ZERO,BigDecimal::add)).isEqualByComparingTo("180000");
         assertThat(report.details().get(0).invoiceTotal()).isEqualByComparingTo("188000");
-        // Phần giảm thêm một đơn vị nhỏ nhất trên toàn hóa đơn chỉ được phân bổ sau các khoản giảm riêng.
+        // An explicit additional invoice-wide cent is shared only after separate discounts.
         jdbc.update("UPDATE invoices SET discount_amount=discount_amount+0.01,total_amount=total_amount-0.01 WHERE id=?",id);
         jdbc.update("UPDATE payment_transactions SET amount=amount-0.01 WHERE invoice_id=?",id);
         var rounded=revenue.report("YEAR",LocalDate.now().getYear(),null,true).details().get(0);

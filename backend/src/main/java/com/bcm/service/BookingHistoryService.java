@@ -15,9 +15,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
-/**
- * Trả lịch sử và chi tiết lượt đặt của khách đang đăng nhập từ dữ liệu đọc đã chọn lọc.
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -28,9 +25,6 @@ public class BookingHistoryService {
     private final com.bcm.repository.BranchRepository branches;
     private final com.bcm.security.CurrentCustomerService currentCustomer;
 
-    /**
-     * Trả trang lịch sử theo mã hồ sơ khách đang đăng nhập.
-     */
     public BookingHistoryResponse history(UUID customerId, BookingStatus status, int page, int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new BadRequestException("page must be >= 0 and size must be 1..100");
@@ -46,9 +40,6 @@ public class BookingHistoryService {
                 result.getTotalElements(), result.getTotalPages());
     }
 
-    /**
-     * Đọc chi tiết lượt đặt sau khi kiểm tra nó thuộc về khách đang đăng nhập.
-     */
     public BookingHistoryDetailResponse detail(UUID bookingId) {
         if (bookingId == null) { throw new BadRequestException("bookingId is required"); }
         UUID trustedCustomerId = currentCustomer.requireCustomerId();
@@ -57,7 +48,7 @@ public class BookingHistoryService {
         if (!booking.getCustomer().getId().equals(trustedCustomerId)) {
             throw new org.springframework.security.access.AccessDeniedException("Booking not owned");
         }
-        // Dùng cùng một snapshot PostgreSQL cho bản ghi đặt sân, chi tiết và thanh toán, không khóa vòng đời đặt sân.
+        // One consistent PostgreSQL snapshot across header, details and payments; no lifecycle locks.
         var persistedDetails = details.findHistoryDetails(bookingId);
         var branchIds = persistedDetails.stream().map(d -> d.getCourt().getBranchId())
                 .filter(java.util.Objects::nonNull).distinct().toList();

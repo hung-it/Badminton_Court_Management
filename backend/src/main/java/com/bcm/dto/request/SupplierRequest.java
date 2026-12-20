@@ -6,9 +6,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * Thông tin nhà cung cấp nhận từ biểu mẫu quản trị.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

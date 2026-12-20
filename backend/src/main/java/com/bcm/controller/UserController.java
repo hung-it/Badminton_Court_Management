@@ -15,7 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST controller cho các endpoint liên quan đến người dùng.
+ * REST controller for user-related endpoints
  */
 @RestController
 @RequestMapping("/users")
@@ -26,9 +26,6 @@ public class UserController {
 
     private final UserService userService;
 
-    /**
-     * Nhận thông tin hồ sơ mới của tài khoản đã xác thực.
-     */
     @PutMapping("/me")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary="Cập nhật hồ sơ của chính mình", description="Chỉ sửa họ tên, số điện thoại và địa chỉ; đồng bộ customer profile, giữ nguyên email và thông tin xác thực.")
@@ -37,9 +34,6 @@ public class UserController {
         return ApiResponse.success(userService.updateProfile(principal.getId(),request));
     }
 
-    /**
-     * Nhận mật khẩu hiện tại và mật khẩu mới để dịch vụ xác minh rồi đổi mật khẩu.
-     */
     @PostMapping("/me/password")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary="Tự đổi mật khẩu", description="Dùng tài khoản trong JWT, yêu cầu mật khẩu hiện tại. Mật khẩu mới 8–72 ký tự và tối đa 72 byte UTF-8. Không đổi tài khoản khác; không trả hash. JWT hiện có vẫn có hiệu lực đến hạn theo cơ chế hiện tại.")
@@ -50,7 +44,7 @@ public class UserController {
     }
 
     /**
-     * Lấy hồ sơ của người dùng đang đăng nhập.
+     * Get current authenticated user's profile
      */
     @GetMapping("/me")
     @Operation(summary = "Get current user profile", description = "Returns the profile of the currently authenticated user")
@@ -63,7 +57,7 @@ public class UserController {
     }
 
     /**
-     * Lấy người dùng theo ID, chỉ dành cho quản trị viên.
+     * Get user by ID (admin only)
      */
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")

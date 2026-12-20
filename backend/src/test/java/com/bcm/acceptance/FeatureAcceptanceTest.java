@@ -26,8 +26,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @SpringBootTest(properties={"booking.expiration-enabled=false","booking.payment.enabled-methods=VNPAY","booking.payment.vnpay.tmn-code=ACCEPT01","booking.payment.vnpay.hash-secret=acceptance-only-not-real","booking.payment.vnpay.return-url=https://merchant.example/return","spring.jpa.show-sql=false","logging.level.org.hibernate.SQL=OFF","logging.level.org.springframework= WARN"})
 @AutoConfigureMockMvc
 @TestMethodOrder(MethodOrderer.MethodName.class)
-/** Bộ kiểm thử nghiệm thu qua HTTP và cơ sở dữ liệu, dùng bộ dữ liệu và lớp kiểm thử riêng.
- * Cố ý commit để kiểm tra khóa và callback. Sau mỗi ca, dọn dữ liệu theo UUID của ca đó. */
+/** New acceptance-only HTTP/database suite. No legacy fixture/test inheritance.
+ * Commits are intentional for lock/callback checks; UUID-scoped cleanup runs after each case. */
 @org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD)
 class FeatureAcceptanceTest {
  @DynamicPropertySource static void database(DynamicPropertyRegistry r){
