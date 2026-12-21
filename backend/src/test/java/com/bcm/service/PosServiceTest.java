@@ -311,5 +311,45 @@ class PosServiceTest {
             UUID unreserved=db.queryForObject("SELECT id FROM discount_rules WHERE voucher_code='B10'",UUID.class);
             org.assertj.core.api.Assertions.assertThat(db.queryForObject(sql,Boolean.class,id,unreserved,unreserved,invoice,customer)).isTrue();
         }
+        @Test void productRulesSupportMixedPercentAndAmountAndUsageLimitsAcrossAllThreeMethods() {
+            UUID prodA=product(), prodB=product();
+            var rProdA=new com.bcm.dto.request.CourtPromotionRequest.Rule(null,"PRODUCT",prodA,1,"PERCENT",new BigDecimal("15"),BigDecimal.ZERO,null,50,2,null,true,false);
+            var rProdB=new com.bcm.dto.request.CourtPromotionRequest.Rule(null,"PRODUCT",prodB,2,"AMOUNT",new BigDecimal("5000"),BigDecimal.ZERO,null,50,2,null,true,false);
+            var rInvoice=new com.bcm.dto.request.CourtPromotionRequest.Rule(null,"INVOICE_TOTAL",null,1,"AMOUNT",new BigDecimal("50000"),new BigDecimal("1000000"),null,50,2,null,true,false);
+            var rVoucher=new com.bcm.dto.request.CourtPromotionRequest.Rule(null,"VOUCHER",null,1,"PERCENT",new BigDecimal("10"),new BigDecimal("200000"),new BigDecimal("100000"),50,2,"KMALL10",true,false);
+            UUID id=save(null,new com.bcm.dto.request.CourtPromotionRequest.Program("KM Tong hop","Ca 3 hinh thuc",java.time.LocalDate.now(),null,true,List.of(rProdA,rProdB,rInvoice,rVoucher)));
+            var prog=campaigns.programs(false).stream().filter(p->id.equals(p.get("id"))).findFirst().orElseThrow();
+            var savedRules=(List<java.util.Map<String,Object>>)prog.get("rules");
+            org.assertj.core.api.Assertions.assertThat(savedRules).hasSize(4);
+            for(var sr:savedRules) {
+                org.assertj.core.api.Assertions.assertThat(sr.get("max_total_usage")).isEqualTo(50);
+                org.assertj.core.api.Assertions.assertThat(sr.get("max_usage_per_customer")).isEqualTo(2);
+            }
+            org.assertj.core.api.Assertions.assertThat(campaigns.automatic(new BigDecimal("1000000"),java.time.LocalDate.now())).isEqualByComparingTo("50000");
+            org.assertj.core.api.Assertions.assertThat(campaigns.automatic(new BigDecimal("999999"),java.time.LocalDate.now())).isEqualByComparingTo("0");
+            // Enforce usage limit on INVOICE_TOTAL when invoices table tracks applied_discount_rule_id
+            db.execute("CREATE TABLE invoices(id UUID PRIMARY KEY,customer_id UUID,parent_invoice_id UUID,promotion_id UUID,status VARCHAR(20),applied_discount_rule_id UUID)");
+            UUID invoiceRuleId=ruleId(id,"INVOICE_TOTAL");
+            db.update("UPDATE discount_rules SET max_total_usage=1 WHERE id=?",invoiceRuleId);
+            org.assertj.core.api.Assertions.assertThat(campaigns.automatic(new BigDecimal("1000000"),java.time.LocalDate.now())).isEqualByComparingTo("50000");
+            db.update("INSERT INTO invoices VALUES (?,?,NULL,?,'PAID',?)",UUID.randomUUID(),UUID.randomUUID(),id,invoiceRuleId);
+            org.assertj.core.api.Assertions.assertThat(campaigns.automatic(new BigDecimal("1000000"),java.time.LocalDate.now())).isEqualByComparingTo("0");
+        }
+        @Test void productPromotionBestCalculatesBothPercentAndFixedAmount() {
+            var service=new ProductPromotionService(null,null,null,null);
+            var promo=new com.bcm.entity.ProductPromotion();promo.setId(UUID.randomUUID());promo.setName("KM SP");
+            UUID pid=UUID.randomUUID();
+            Product p=new Product();p.setId(pid);p.setPrice(new BigDecimal("20000"));
+            var pctRule=new com.bcm.entity.ProductPromotionRule();pctRule.setPromotion(promo);pctRule.setProductId(pid);pctRule.setMinQuantity(1);pctRule.setDiscountType("PERCENT");pctRule.setDiscountPercent(new BigDecimal("10"));
+            var amtRule=new com.bcm.entity.ProductPromotionRule();amtRule.setPromotion(promo);amtRule.setProductId(pid);amtRule.setMinQuantity(1);amtRule.setDiscountType("AMOUNT");amtRule.setDiscountPercent(new BigDecimal("5000"));
+            var best=service.best(p,3,List.of(pctRule,amtRule));
+            org.assertj.core.api.Assertions.assertThat(best.amount()).isEqualByComparingTo("15000.00");
+            org.assertj.core.api.Assertions.assertThat(best.percent()).isEqualByComparingTo("25.00");
+            // Cap fixed amount at gross price
+            amtRule.setDiscountPercent(new BigDecimal("50000"));
+            var capped=service.best(p,2,List.of(amtRule));
+            org.assertj.core.api.Assertions.assertThat(capped.amount()).isEqualByComparingTo("40000.00");
+            org.assertj.core.api.Assertions.assertThat(capped.percent()).isEqualByComparingTo("100.00");
+        }
     }
 }
