@@ -51,8 +51,40 @@ public class CourtPromotionService {
   var programs=jdbc.queryForList("SELECT p.id,p.code,p.name,p.description,p.valid_from,p.valid_to,p.is_active FROM promotions p WHERE p.deleted_at IS NULL "
    +(productsOnly?"AND EXISTS(SELECT 1 FROM discount_rules d WHERE d.promotion_id=p.id AND d.rule_type='PRODUCT' AND d.deleted_at IS NULL) ":"")+"ORDER BY p.created_at DESC,p.id");
   var all=jdbc.queryForList("SELECT d.*,pr.name product_name FROM discount_rules d JOIN promotions p ON p.id=d.promotion_id LEFT JOIN products pr ON pr.id=d.target_product_id WHERE p.deleted_at IS NULL AND d.deleted_at IS NULL "+(productsOnly?"AND d.rule_type='PRODUCT' ":"")+"ORDER BY d.created_at,d.id");
-  for(var p:programs)p.put("rules",all.stream().filter(r->p.get("id").equals(r.get("promotion_id"))).toList());
+  boolean canCountInvoices=hasTable("invoices")&&hasTable("invoice_details");
+  boolean canCountVouchers=canCountInvoices&&hasTable("customer_voucher_usage")&&hasTable("bookings")&&hasTable("payment_transactions");
+  LocalDateTime now=LocalDateTime.now();
+  for(var r:all) {
+   long used=0L;
+   String rt=String.valueOf(r.get("rule_type"));
+   if("VOUCHER".equals(rt)&&canCountVouchers) {
+    String vc=(String)r.get("voucher_code");
+    if(vc!=null) {
+     Long bCount=jdbc.queryForObject("SELECT count(*) FROM bookings b WHERE b.promotion_code=? AND ((b.status='PENDING' AND "+PENDING_RESERVATION+") OR (b.status IN ('PAID','COMPLETED') AND EXISTS (SELECT 1 FROM payment_transactions t WHERE t.booking_id=b.id AND t.status IN ('SUCCESS','PENDING'))))",Long.class,vc,now);
+     Long pCount=jdbc.queryForObject("SELECT count(*) FROM customer_voucher_usage u JOIN invoices i ON i.id=u.invoice_id WHERE u.discount_rule_id=? AND "+POS_USAGE_RESERVATION,Long.class,r.get("id"));
+     used=(bCount==null?0L:bCount)+(pCount==null?0L:pCount);
+    }
+   } else if("INVOICE_TOTAL".equals(rt)&&canCountInvoices) {
+    Long iCount=jdbc.queryForObject("SELECT count(*) FROM invoices i WHERE i.applied_discount_rule_id=? AND "+POS_USAGE_RESERVATION,Long.class,r.get("id"));
+    used=iCount==null?0L:iCount;
+   } else if("PRODUCT".equals(rt)&&canCountInvoices) {
+    Long prCount=jdbc.queryForObject("SELECT count(DISTINCT idt.invoice_id) FROM invoice_details idt JOIN invoices i ON i.id=idt.invoice_id WHERE idt.promotion_id=? AND idt.product_id=? AND idt.discount_amount>0 AND i.status IN ('DRAFT','PAID')",Long.class,r.get("promotion_id"),r.get("target_product_id"));
+    used=prCount==null?0L:prCount;
+   }
+   r.put("used_count",used);
+  }
+  for(var p:programs) {
+   var pRules=all.stream().filter(r->p.get("id").equals(r.get("promotion_id"))).toList();
+   p.put("rules",pRules);
+   p.put("used_count",pRules.stream().mapToLong(r->((Number)r.getOrDefault("used_count",0L)).longValue()).sum());
+  }
   return programs;
+ }
+ private boolean hasTable(String table) {
+  try {
+   Long count=jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE lower(table_name)=?",Long.class,table.toLowerCase(Locale.ROOT));
+   return count!=null&&count>0;
+  } catch(Exception ex) { return false; }
  }
  private void lockProgram(UUID id) {
   if(jdbc.queryForList("SELECT id FROM promotions WHERE id=? AND deleted_at IS NULL FOR UPDATE",id).isEmpty())throw new ResourceNotFoundException("Không tìm thấy chương trình");
@@ -74,15 +106,14 @@ public class CourtPromotionService {
    if(r.id()!=null){var found=jdbc.queryForList("SELECT * FROM discount_rules WHERE id=? AND promotion_id=? AND deleted_at IS NULL",rid,id);if(found.isEmpty())throw new BadRequestException("Quy tắc không thuộc chương trình");old=found.get(0);if(!old.get("rule_type").equals(r.ruleType()))throw new BadRequestException("Không đổi loại quy tắc đã lưu");}
    if(r.removed()){if(old!=null)jdbc.update("UPDATE discount_rules SET is_active=false,deleted_at=CURRENT_TIMESTAMP WHERE id=?",rid);continue;}
    String voucher=r.voucherCode()==null?null:r.voucherCode().strip().toUpperCase(Locale.ROOT);
+   int minQuantity=r.minQuantity()==null?1:r.minQuantity();
    if(r.ruleType().equals("PRODUCT")) {
-    if(r.productId()==null||r.minQuantity()==null||r.minQuantity()<1)throw new BadRequestException("Chọn sản phẩm và số lượng tối thiểu");
-    if(!r.discountType().equals("PERCENT"))throw new BadRequestException("Quy tắc sản phẩm hiện hỗ trợ giảm phần trăm");
+    if(r.productId()==null||minQuantity<1)throw new BadRequestException("Chọn sản phẩm và số lượng tối thiểu");
     if(jdbc.queryForObject("SELECT count(*) FROM products WHERE id=? AND deleted_at IS NULL",Long.class,r.productId())==0) {
      if(old==null||!r.productId().equals(old.get("target_product_id")))throw new ResourceNotFoundException("Không tìm thấy sản phẩm");
     }
-    if(v.validTo()==null)throw new BadRequestException("Chương trình sản phẩm cần ngày kết thúc");
    } else {
-    if(r.discountType().equals("AMOUNT")&&(r.minInvoiceAmount()==null||r.discountValue().min(r.maxDiscountAmount()==null?r.discountValue():r.maxDiscountAmount()).compareTo(r.minInvoiceAmount())>=0))throw new BadRequestException("Mức giảm cố định phải nhỏ hơn giá trị tối thiểu");
+    if(r.discountType().equals("AMOUNT")&&(r.minInvoiceAmount()==null||r.discountValue().min(r.maxDiscountAmount()==null?r.discountValue():r.maxDiscountAmount()).compareTo(r.minInvoiceAmount())>=0))throw new BadRequestException("Mức giảm cố định phải nhỏ hơn giá trị hóa đơn tối thiểu");
    }
    if(r.discountType().equals("PERCENT")&&r.discountValue().compareTo(new BigDecimal(r.ruleType().equals("PRODUCT")?"100":"99.99"))>0)throw new BadRequestException("Tỷ lệ giảm không hợp lệ");
    if(r.ruleType().equals("VOUCHER")) {
@@ -95,7 +126,7 @@ public class CourtPromotionService {
    } else voucher=null;
    if(r.id()==null)jdbc.update("INSERT INTO discount_rules(id,promotion_id,rule_type,discount_type,discount_value,min_quantity,is_active,target_product_id,voucher_code) VALUES (?,?,?,?,?,1,?,?,?)",rid,id,r.ruleType(),r.discountType(),r.discountValue(),r.active(),r.ruleType().equals("PRODUCT")?r.productId():null,voucher);
    // PRODUCT/VOUCHER CHECK constraints require their target/code in the same INSERT.
-   jdbc.update("UPDATE discount_rules SET target_product_id=?,min_quantity=?,discount_type=?,discount_value=?,min_invoice_amount=?,max_discount_amount=?,max_total_usage=?,max_usage_per_customer=?,voucher_code=?,is_active=? WHERE id=?",r.ruleType().equals("PRODUCT")?r.productId():null,r.ruleType().equals("PRODUCT")?r.minQuantity():1,r.discountType(),r.discountValue(),r.minInvoiceAmount()==null?BigDecimal.ZERO:r.minInvoiceAmount(),r.maxDiscountAmount(),r.ruleType().equals("VOUCHER")?r.maxTotalUsage():null,r.ruleType().equals("VOUCHER")?r.maxUsagePerCustomer():null,voucher,r.active(),rid);
+   jdbc.update("UPDATE discount_rules SET target_product_id=?,min_quantity=?,discount_type=?,discount_value=?,min_invoice_amount=?,max_discount_amount=?,max_total_usage=?,max_usage_per_customer=?,voucher_code=?,is_active=? WHERE id=?",r.ruleType().equals("PRODUCT")?r.productId():null,r.ruleType().equals("PRODUCT")?minQuantity:1,r.discountType(),r.discountValue(),r.minInvoiceAmount()==null?BigDecimal.ZERO:r.minInvoiceAmount(),r.ruleType().equals("PRODUCT")?null:r.maxDiscountAmount(),r.maxTotalUsage(),r.maxUsagePerCustomer(),voucher,r.active(),rid);
   }
   return id;
  }
@@ -108,16 +139,23 @@ public class CourtPromotionService {
  }
  public BigDecimal automatic(BigDecimal subtotal,LocalDate date) {
   BigDecimal best=BigDecimal.ZERO.setScale(2);
-  for(var rule:jdbc.queryForList("SELECT d.* FROM discount_rules d JOIN promotions p ON p.id=d.promotion_id WHERE d.rule_type='INVOICE_TOTAL' AND p.is_active AND d.deleted_at IS NULL AND d.is_active AND p.deleted_at IS NULL AND p.valid_from<=? AND (p.valid_to IS NULL OR p.valid_to>=?) ORDER BY p.code",date,date)) best=best.max(amount(rule,subtotal));
+  for(var rule:jdbc.queryForList("SELECT d.* FROM discount_rules d JOIN promotions p ON p.id=d.promotion_id WHERE d.rule_type='INVOICE_TOTAL' AND p.is_active AND d.deleted_at IS NULL AND d.is_active AND p.deleted_at IS NULL AND p.valid_from<=? AND (p.valid_to IS NULL OR p.valid_to>=?) ORDER BY p.code",date,date)) {
+   if(!withinInvoiceRuleLimits(rule,null)) continue;
+   best=best.max(amount(rule,subtotal));
+  }
   return best;
  }
  public Map<String,Object> bestAutomaticRule(BigDecimal subtotal, LocalDate date) {
+  return bestAutomaticRule(subtotal, date, null);
+ }
+ public Map<String,Object> bestAutomaticRule(BigDecimal subtotal, LocalDate date, UUID customerId) {
   if (subtotal == null || subtotal.signum() <= 0) return null;
   Map<String,Object> bestRule = null;
   BigDecimal best = BigDecimal.ZERO.setScale(2);
   for(var rule:jdbc.queryForList("SELECT d.*, p.name as promotion_name, p.code as promotion_code FROM discount_rules d JOIN promotions p ON p.id=d.promotion_id WHERE d.rule_type='INVOICE_TOTAL' AND p.is_active AND d.deleted_at IS NULL AND d.is_active AND p.deleted_at IS NULL AND p.valid_from<=? AND (p.valid_to IS NULL OR p.valid_to>=?) ORDER BY p.code",date,date)) {
       BigDecimal min = (BigDecimal) rule.get("min_invoice_amount");
       if (min != null && subtotal.compareTo(min) < 0) continue;
+      if (!withinInvoiceRuleLimits(rule, customerId)) continue;
       BigDecimal amt = amount(rule, subtotal);
       if (amt.compareTo(best) > 0) {
           best = amt;
@@ -125,6 +163,49 @@ public class CourtPromotionService {
       }
   }
   return bestRule;
+ }
+ public boolean withinInvoiceRuleLimits(Map<String,Object> rule, UUID customerId) {
+  Number maxTotal = (Number) rule.get("max_total_usage");
+  Number maxPerCustomer = (Number) rule.get("max_usage_per_customer");
+  if (maxTotal == null && (maxPerCustomer == null || customerId == null)) return true;
+  if (!hasTable("invoices")) return true;
+  UUID ruleId = (UUID) rule.get("id");
+  if (maxTotal != null) {
+   Long used = jdbc.queryForObject("SELECT count(*) FROM invoices i WHERE i.applied_discount_rule_id=? AND " + POS_USAGE_RESERVATION, Long.class, ruleId);
+   if (used != null && used >= maxTotal.longValue()) return false;
+  }
+  if (maxPerCustomer != null && customerId != null) {
+   Long own = jdbc.queryForObject("SELECT count(*) FROM invoices i WHERE i.applied_discount_rule_id=? AND i.customer_id=? AND " + POS_USAGE_RESERVATION, Long.class, ruleId, customerId);
+   if (own != null && own >= maxPerCustomer.longValue()) return false;
+  }
+  return true;
+ }
+ public void lockLimitedPromotionsForPos(Collection<UUID> productIds, String voucherCode, LocalDate date) {
+  var ids = new TreeSet<UUID>();
+  if (voucherCode != null && !voucherCode.isBlank()) {
+   ids.addAll(jdbc.queryForList(
+    "SELECT DISTINCT p.id FROM promotions p JOIN discount_rules d ON d.promotion_id=p.id "
+    + "WHERE upper(d.voucher_code)=? AND d.rule_type='VOUCHER' "
+    + "AND p.is_active AND d.is_active AND p.deleted_at IS NULL AND d.deleted_at IS NULL "
+    + "AND p.valid_from<=? AND (p.valid_to IS NULL OR p.valid_to>=?)", UUID.class, voucherCode.trim().toUpperCase(Locale.ROOT), date, date));
+  }
+  ids.addAll(jdbc.queryForList(
+   "SELECT DISTINCT p.id FROM promotions p JOIN discount_rules d ON d.promotion_id=p.id "
+   + "WHERE d.rule_type='INVOICE_TOTAL' AND (d.max_total_usage IS NOT NULL OR d.max_usage_per_customer IS NOT NULL) "
+   + "AND p.is_active AND d.is_active AND p.deleted_at IS NULL AND d.deleted_at IS NULL "
+   + "AND p.valid_from<=? AND (p.valid_to IS NULL OR p.valid_to>=?)", UUID.class, date, date));
+  if (productIds != null && !productIds.isEmpty()) {
+   for (UUID pid : productIds) {
+    ids.addAll(jdbc.queryForList(
+     "SELECT DISTINCT p.id FROM promotions p JOIN discount_rules d ON d.promotion_id=p.id "
+     + "WHERE d.rule_type='PRODUCT' AND d.target_product_id=? AND (d.max_total_usage IS NOT NULL OR d.max_usage_per_customer IS NOT NULL) "
+     + "AND p.is_active AND d.is_active AND p.deleted_at IS NULL AND d.deleted_at IS NULL "
+     + "AND p.valid_from<=? AND (p.valid_to IS NULL OR p.valid_to>=?)", UUID.class, pid, date, date));
+   }
+  }
+  for (UUID id : ids) {
+   jdbc.queryForList("SELECT id FROM promotions WHERE id=? FOR UPDATE", UUID.class, id);
+  }
  }
  public BigDecimal amount(Map<String,Object> r,BigDecimal subtotal) {
   BigDecimal min=(BigDecimal)r.get("min_invoice_amount"); if(min!=null && subtotal.compareTo(min)<0) return BigDecimal.ZERO.setScale(2);

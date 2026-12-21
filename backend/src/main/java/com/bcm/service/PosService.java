@@ -59,6 +59,9 @@ public class PosService {
 
         // 1. Evaluate automatic invoice-level discount (Theo hóa đơn)
         Map<String, Object> autoRule = courtPromotions.bestAutomaticRule(eligibleAmount, today);
+        if (customerId != null && autoRule != null && autoRule.get("max_usage_per_customer") != null) {
+            autoRule = courtPromotions.bestAutomaticRule(eligibleAmount, today, customerId);
+        }
         BigDecimal autoDiscount = autoRule != null ? courtPromotions.amount(autoRule, eligibleAmount) : BigDecimal.ZERO;
 
         // 2. If a voucher code was entered, evaluate the voucher
@@ -167,17 +170,16 @@ public class PosService {
         validateBooking(request);
         if(request.getBookingId()==null && !request.isPaymentConfirmed())
             throw new BadRequestException("Confirm receipt of payment before creating a paid sale");
-        // Booking -> campaign -> buyer -> products: match booking voucher lock order.
-        // Acquire before buyer locks so a competing sale cannot deadlock on invoice FKs.
-        if(request.getPromotionCode()!=null && !request.getPromotionCode().isBlank())
-            courtPromotions.voucher(request.getPromotionCode().trim().toUpperCase(Locale.ROOT),
-                LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
-        UUID customerId = resolveCustomerId(request);
         Map<UUID, Integer> quantitiesByProduct = aggregateQuantities(request.getItems());
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        // Booking -> campaign (sorted by UUID) -> buyer -> products: match booking voucher lock order.
+        // Acquire before buyer locks so a competing sale cannot deadlock on invoice FKs.
+        courtPromotions.lockLimitedPromotionsForPos(quantitiesByProduct.keySet(), request.getPromotionCode(), today);
+        UUID customerId = resolveCustomerId(request);
         List<InvoiceDetail> invoiceDetails = new ArrayList<>();
         BigDecimal productFee = BigDecimal.ZERO;
         BigDecimal automaticDiscount = BigDecimal.ZERO;
-        List<ProductPromotionRule> candidates = productPromotions.applicable();
+        List<ProductPromotionRule> candidates = productPromotions.applicable(customerId);
 
         try {
             for (Map.Entry<UUID, Integer> entry : new java.util.TreeMap<>(quantitiesByProduct).entrySet()) {
@@ -282,7 +284,8 @@ public class PosService {
     @org.springframework.transaction.annotation.Transactional
     public PosQuoteResponse quote(PosSaleRequest request) {
         validateBooking(request);
-        List<ProductPromotionRule> candidates = productPromotions.applicable();
+        UUID quoteCustId = resolveQuoteCustomerId(request);
+        List<ProductPromotionRule> candidates = productPromotions.applicable(quoteCustId);
         List<PosQuoteResponse.Line> lines = new ArrayList<>();
         BigDecimal gross = BigDecimal.ZERO;
         BigDecimal automaticDiscount = BigDecimal.ZERO;
@@ -301,7 +304,6 @@ public class PosService {
                     amount, discount.amount(), amount.subtract(discount.amount()), discount.promotionId(), discount.name(), discount.percent()));
         }
         BigDecimal eligibleAmount = gross.subtract(automaticDiscount).max(BigDecimal.ZERO);
-        UUID quoteCustId = resolveQuoteCustomerId(request);
         var discountResult = evaluateInvoiceDiscount(request.getPromotionCode(), quoteCustId, request.getBookingId(), eligibleAmount);
         BigDecimal invoiceDiscount = discountResult != null ? discountResult.discountAmount() : BigDecimal.ZERO;
         BigDecimal totalDiscount = automaticDiscount.add(invoiceDiscount);

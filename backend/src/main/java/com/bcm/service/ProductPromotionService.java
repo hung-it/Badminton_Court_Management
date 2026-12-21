@@ -9,6 +9,7 @@ import java.math.*;
 import java.time.*;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ public class ProductPromotionService {
     private final ProductPromotionRepository promotions;
     private final ProductPromotionRuleRepository rules;
     private final ProductRepository products;
+    private final JdbcTemplate jdbc;
 
     public List<ProductPromotionResponse> list() {
         return rules.catalog().stream().map(this::response).toList();
@@ -71,7 +73,34 @@ public class ProductPromotionService {
     }
 
     public List<ProductPromotionRule> applicable() {
-        return rules.applicable(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        return applicable(null);
+    }
+
+    public List<ProductPromotionRule> applicable(UUID customerId) {
+        List<ProductPromotionRule> activeRules = rules.applicable(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        if (activeRules.isEmpty() || jdbc == null) return activeRules;
+        boolean hasLimited = activeRules.stream().anyMatch(r -> r.getMaxTotalUsage() != null
+                || (customerId != null && r.getMaxUsagePerCustomer() != null));
+        if (!hasLimited) return activeRules;
+        List<ProductPromotionRule> eligible = new ArrayList<>(activeRules.size());
+        for (ProductPromotionRule rule : activeRules) {
+            if (rule.getMaxTotalUsage() != null) {
+                Long used = jdbc.queryForObject(
+                        "SELECT count(DISTINCT idt.invoice_id) FROM invoice_details idt JOIN invoices i ON i.id=idt.invoice_id "
+                                + "WHERE idt.promotion_id=? AND idt.product_id=? AND idt.discount_amount>0 AND i.status IN ('DRAFT','PAID')",
+                        Long.class, rule.getPromotion().getId(), rule.getProductId());
+                if (used != null && used >= rule.getMaxTotalUsage()) continue;
+            }
+            if (customerId != null && rule.getMaxUsagePerCustomer() != null) {
+                Long own = jdbc.queryForObject(
+                        "SELECT count(DISTINCT idt.invoice_id) FROM invoice_details idt JOIN invoices i ON i.id=idt.invoice_id "
+                                + "WHERE idt.promotion_id=? AND idt.product_id=? AND idt.discount_amount>0 AND i.status IN ('DRAFT','PAID') AND i.customer_id=?",
+                        Long.class, rule.getPromotion().getId(), rule.getProductId(), customerId);
+                if (own != null && own >= rule.getMaxUsagePerCustomer()) continue;
+            }
+            eligible.add(rule);
+        }
+        return eligible;
     }
 
     public ProductPromotionRule validatePosCode(String code, Map<UUID,Integer> quantities) {
@@ -97,9 +126,19 @@ public class ProductPromotionService {
         Discount best = new Discount(null, null, BigDecimal.ZERO, BigDecimal.ZERO.setScale(2));
         for (ProductPromotionRule rule : candidates) {
             if (!product.getId().equals(rule.getProductId()) || quantity < rule.getMinQuantity()) continue;
-            BigDecimal amount = gross.multiply(rule.getDiscountPercent()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            BigDecimal amount;
+            BigDecimal effectivePercent;
+            if ("AMOUNT".equals(rule.getDiscountType())) {
+                amount = rule.getDiscountPercent().multiply(BigDecimal.valueOf(quantity)).min(gross).setScale(2, RoundingMode.HALF_UP);
+                effectivePercent = gross.signum() > 0
+                        ? amount.multiply(new BigDecimal("100")).divide(gross, 2, RoundingMode.HALF_UP).min(new BigDecimal("100"))
+                        : BigDecimal.ZERO.setScale(2);
+            } else {
+                amount = gross.multiply(rule.getDiscountPercent()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                effectivePercent = rule.getDiscountPercent();
+            }
             if (amount.compareTo(best.amount()) > 0)
-                best = new Discount(rule.getPromotion().getId(), rule.getPromotion().getName(), rule.getDiscountPercent(), amount);
+                best = new Discount(rule.getPromotion().getId(), rule.getPromotion().getName(), effectivePercent, amount);
         }
         return best;
     }

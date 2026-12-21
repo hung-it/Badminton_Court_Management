@@ -22,8 +22,8 @@ public interface ProductPromotionRuleRepository extends JpaRepository<ProductPro
     Optional<ProductPromotionRule> findManaged(@Param("id") UUID id);
 
     @Query("select r from ProductPromotionRule r join fetch r.promotion p "
-            + "where r.deletedAt is null and r.ruleType='PRODUCT' and r.discountType='PERCENT' and p.deletedAt is null "
-            + "and r.active=true and p.active=true and p.validFrom<=:today and p.validTo>=:today "
+            + "where r.deletedAt is null and r.ruleType='PRODUCT' and r.discountType in ('PERCENT','AMOUNT') and p.deletedAt is null "
+            + "and r.active=true and p.active=true and p.validFrom<=:today and (p.validTo is null or p.validTo>=:today) "
             + "order by p.createdAt, r.id")
     List<ProductPromotionRule> applicable(@Param("today") LocalDate today);
 }
