@@ -15,6 +15,13 @@ const METHOD_ORDER = ['PRODUCT', 'INVOICE_TOTAL', 'VOUCHER'];
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
 const statusLabels = {
+  ACTIVE: 'Đã bật',
+  OFF: 'Đã tắt',
+  FUTURE: 'Chưa bắt đầu',
+  EXPIRED: 'Hết hạn',
+};
+
+const filterStatusLabels = {
   ACTIVE: 'Đang áp dụng',
   OFF: 'Đã tắt',
   FUTURE: 'Chưa bắt đầu',
@@ -30,7 +37,25 @@ const programState = (p) =>
         ? 'EXPIRED'
         : 'ACTIVE';
 
-const formatDate = (iso) => {
+const money = (n) =>
+  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(n) || 0);
+
+const formatPercent = (val) => {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '0%';
+  return `${Number.isInteger(num) ? num : Number(num.toFixed(2))}%`;
+};
+
+const formatDiscountValue = (discountType, discountValue) =>
+  discountType === 'PERCENT' ? formatPercent(discountValue) : money(discountValue);
+
+const formatDateShort = (iso) => {
+  if (!iso) return 'Không giới hạn';
+  const parts = String(iso).split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0].slice(-2)}` : iso;
+};
+
+const formatDateFull = (iso) => {
   if (!iso) return 'Không giới hạn';
   const parts = String(iso).split('-');
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
@@ -103,27 +128,59 @@ function programUsageSummary(p) {
   };
 }
 
-function summarizeMethods(p) {
+function programCodeBadge(p) {
+  if (p.code && !String(p.code).startsWith('PROGRAM-')) {
+    return String(p.code).toUpperCase();
+  }
+  const voucherCodes = (p.rules || [])
+    .filter((r) => r.rule_type === 'VOUCHER' && r.voucher_code)
+    .map((r) => r.voucher_code);
+  if (voucherCodes.length === 1) {
+    return voucherCodes[0];
+  }
+  const shortId = String(p.id || '')
+    .replace(/-/g, '')
+    .slice(0, 6)
+    .toUpperCase();
+  return shortId ? `KM-${shortId}` : 'KHUYẾN MÃI';
+}
+
+function programMethodsSubtitle(p) {
   const rules = p.rules || [];
-  const counts = { PRODUCT: 0, INVOICE_TOTAL: 0, VOUCHER: [] };
-  for (const r of rules) {
-    if (r.rule_type === 'PRODUCT') counts.PRODUCT += 1;
-    else if (r.rule_type === 'INVOICE_TOTAL') counts.INVOICE_TOTAL += 1;
-    else if (r.rule_type === 'VOUCHER') counts.VOUCHER.push(r.voucher_code);
+  const hasProduct = rules.some((r) => r.rule_type === 'PRODUCT');
+  const hasInvoice = rules.some((r) => r.rule_type === 'INVOICE_TOTAL');
+  const hasVoucher = rules.some((r) => r.rule_type === 'VOUCHER');
+  const types = [];
+  if (hasProduct) types.push('PRODUCT');
+  if (hasInvoice) types.push('INVOICE_TOTAL');
+  if (hasVoucher) types.push('VOUCHER');
+
+  if (types.length === 0) return 'Chưa có quy tắc';
+  if (types.length === 1) {
+    if (types[0] === 'PRODUCT') return 'Giảm giá sản phẩm tự động';
+    if (types[0] === 'INVOICE_TOTAL') return 'Giảm tự động theo hóa đơn';
+    return 'Mã khuyến mãi';
   }
-  const chips = [];
-  if (counts.PRODUCT > 0) chips.push({ type: 'PRODUCT', label: `Sản phẩm (${counts.PRODUCT})` });
-  if (counts.INVOICE_TOTAL > 0) chips.push({ type: 'INVOICE_TOTAL', label: `Hóa đơn (${counts.INVOICE_TOTAL})` });
-  if (counts.VOUCHER.length > 0) {
-    chips.push({
-      type: 'VOUCHER',
-      label:
-        counts.VOUCHER.length === 1
-          ? `Voucher: ${counts.VOUCHER[0]}`
-          : `Voucher (${counts.VOUCHER.length})`,
-    });
+  return types.map((t) => shortRuleLabels[t]).join(' · ');
+}
+
+function programOfferSummary(p) {
+  const rules = p.rules || [];
+  if (rules.length === 0) return '—';
+  const distinctTypes = new Set(rules.map((r) => r.rule_type));
+  if (distinctTypes.size > 1) {
+    return `${distinctTypes.size} hình thức`;
   }
-  return chips;
+  const first = rules[0];
+  const allSame = rules.every(
+    (r) => r.discount_type === first.discount_type && Number(r.discount_value) === Number(first.discount_value)
+  );
+  if (allSame) {
+    return formatDiscountValue(first.discount_type, first.discount_value);
+  }
+  if (first.rule_type === 'PRODUCT') return `${rules.length} sản phẩm`;
+  if (first.rule_type === 'INVOICE_TOTAL') return `${rules.length} mức HĐ`;
+  return `${rules.length} voucher`;
 }
 
 function toPayload(form) {
@@ -161,6 +218,224 @@ function toPayload(form) {
   };
 }
 
+function ProductIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+      <path d="M3 6h18" />
+      <path d="M16 10a4 4 0 0 1-8 0" />
+    </svg>
+  );
+}
+
+function ReceiptIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+      <path d="M8 7h8" />
+      <path d="M8 11h8" />
+      <path d="M8 15h5" />
+    </svg>
+  );
+}
+
+function TicketIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+      <path d="M13 5v2" />
+      <path d="M13 17v2" />
+      <path d="M13 11v2" />
+    </svg>
+  );
+}
+
+function PromotionDetailView({ program, products = [], canManage, busy, onEdit, onClose }) {
+  const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const rules = program.rules || [];
+  const productRules = useMemo(() => rules.filter((r) => r.rule_type === 'PRODUCT'), [rules]);
+  const invoiceRules = useMemo(() => rules.filter((r) => r.rule_type === 'INVOICE_TOTAL'), [rules]);
+  const voucherRules = useMemo(() => rules.filter((r) => r.rule_type === 'VOUCHER'), [rules]);
+  const usage = programUsageSummary(program);
+  const code = programCodeBadge(program);
+  const st = programState(program);
+
+  return (
+    <section className="promo-detail-view" aria-label={`Chi tiết áp dụng ${program.name}`}>
+      <header className="promo-detail-header">
+        <div className="promo-detail-title-wrap">
+          <div className="promo-detail-title-row">
+            <h2>
+              Chi tiết áp dụng — <span>{program.name}</span>
+            </h2>
+            <span className={`promo-status-pill is-${st.toLowerCase()}`}>
+              <i className="promo-status-dot" />
+              {statusLabels[st]}
+            </span>
+          </div>
+          <p className="promo-detail-meta">
+            <span className="promo-detail-code">{code}</span>
+            <span>
+              Hiệu lực: {formatDateFull(program.valid_from)} → {formatDateFull(program.valid_to)}
+            </span>
+            <span>
+              Lượt dùng: {usage.limit != null ? `${usage.used}/${usage.limit} lượt` : `${usage.used} lượt`}
+              {usage.perCustomer != null ? ` · Tối đa ${usage.perCustomer}/khách` : ''}
+            </span>
+            {program.description && <span className="promo-detail-desc">{program.description}</span>}
+          </p>
+        </div>
+
+        <div className="promo-detail-actions">
+          {canManage && (
+            <button type="button" className="secondary promo-edit-btn" disabled={busy} onClick={() => onEdit(program)}>
+              Chỉnh sửa
+            </button>
+          )}
+          <button
+            type="button"
+            className="promo-close-btn"
+            disabled={busy}
+            aria-label="Đóng chi tiết chương trình"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <div className="promo-detail-grid">
+        {/* Card 1: KM theo sản phẩm */}
+        <article className={`promo-detail-card${productRules.length === 0 ? ' is-empty-card' : ''}`}>
+          <div className="promo-detail-card-head is-product">
+            <span className="promo-card-icon">
+              <ProductIcon />
+            </span>
+            <h3>KM theo sản phẩm</h3>
+          </div>
+          <div className="promo-detail-cols">
+            <span>Sản phẩm</span>
+            <span>Giảm giá</span>
+          </div>
+          <div className="promo-detail-rows">
+            {productRules.length === 0 ? (
+              <p className="promo-detail-empty">Không áp dụng</p>
+            ) : (
+              productRules.map((r) => {
+                const product = productMap.get(r.target_product_id);
+                const subParts = [];
+                if (product && Number(product.price) > 0) {
+                  subParts.push(`${money(product.price)}${product.unit ? '/' + product.unit : ''}`);
+                }
+                if (Number(r.min_quantity) > 1) {
+                  subParts.push(`SL ≥ ${r.min_quantity}`);
+                }
+                if (r.is_active === false) {
+                  subParts.push('Đã tắt');
+                }
+                return (
+                  <div key={r.id} className={`promo-detail-row${r.is_active === false ? ' is-rule-off' : ''}`}>
+                    <div className="promo-detail-item">
+                      <strong>{r.product_name || product?.name || 'Sản phẩm'}</strong>
+                      {subParts.length > 0 && <small>{subParts.join(' · ')}</small>}
+                    </div>
+                    <span className="promo-detail-discount">
+                      {formatDiscountValue(r.discount_type, r.discount_value)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </article>
+
+        {/* Card 2: KM theo hóa đơn */}
+        <article className={`promo-detail-card${invoiceRules.length === 0 ? ' is-empty-card' : ''}`}>
+          <div className="promo-detail-card-head is-invoice">
+            <span className="promo-card-icon">
+              <ReceiptIcon />
+            </span>
+            <h3>KM theo hóa đơn</h3>
+          </div>
+          <div className="promo-detail-cols">
+            <span>Mức tiền HĐ</span>
+            <span>Giảm giá</span>
+          </div>
+          <div className="promo-detail-rows">
+            {invoiceRules.length === 0 ? (
+              <p className="promo-detail-empty">Không áp dụng</p>
+            ) : (
+              invoiceRules.map((r) => {
+                const minAmt = Number(r.min_invoice_amount) || 0;
+                const subParts = [];
+                if (r.max_discount_amount != null && Number(r.max_discount_amount) > 0) {
+                  subParts.push(`Tối đa ${money(r.max_discount_amount)}`);
+                }
+                if (r.is_active === false) {
+                  subParts.push('Đã tắt');
+                }
+                return (
+                  <div key={r.id} className={`promo-detail-row${r.is_active === false ? ' is-rule-off' : ''}`}>
+                    <div className="promo-detail-item">
+                      <strong>{minAmt > 0 ? `Từ ${money(minAmt)}` : 'Mọi hóa đơn'}</strong>
+                      {subParts.length > 0 && <small>{subParts.join(' · ')}</small>}
+                    </div>
+                    <span className="promo-detail-discount">
+                      {formatDiscountValue(r.discount_type, r.discount_value)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </article>
+
+        {/* Card 3: KM theo Voucher */}
+        <article className={`promo-detail-card${voucherRules.length === 0 ? ' is-empty-card' : ''}`}>
+          <div className="promo-detail-card-head is-voucher">
+            <span className="promo-card-icon">
+              <TicketIcon />
+            </span>
+            <h3>KM theo Voucher</h3>
+          </div>
+          <div className="promo-detail-cols">
+            <span>Mã voucher</span>
+            <span>Giảm giá</span>
+          </div>
+          <div className="promo-detail-rows">
+            {voucherRules.length === 0 ? (
+              <p className="promo-detail-empty">Không áp dụng</p>
+            ) : (
+              voucherRules.map((r) => {
+                const minAmt = Number(r.min_invoice_amount) || 0;
+                const subParts = [];
+                if (minAmt > 0) subParts.push(`HĐ từ ${money(minAmt)}`);
+                if (r.max_discount_amount != null && Number(r.max_discount_amount) > 0) {
+                  subParts.push(`Tối đa ${money(r.max_discount_amount)}`);
+                }
+                if (r.voucher_code === 'NEWMEMBER') subParts.push('Khách mới');
+                if (r.voucher_code === 'KMKH10') subParts.push('Khách thân thiết');
+                if (r.is_active === false) subParts.push('Đã tắt');
+                return (
+                  <div key={r.id} className={`promo-detail-row${r.is_active === false ? ' is-rule-off' : ''}`}>
+                    <div className="promo-detail-item">
+                      <span className="promo-voucher-pill">{r.voucher_code || 'VOUCHER'}</span>
+                      {subParts.length > 0 && <small>{subParts.join(' · ')}</small>}
+                    </div>
+                    <span className="promo-detail-discount">
+                      {formatDiscountValue(r.discount_type, r.discount_value)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 export default function Promotions({ api, products = [], canManage = true, onChanged }) {
   const client = useRef(api);
   client.current = api;
@@ -169,7 +444,9 @@ export default function Promotions({ api, products = [], canManage = true, onCha
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [methodFilter, setMethodFilter] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
   const [form, setForm] = useState(null);
+  const [menuOpenId, setMenuOpenId] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
@@ -191,8 +468,28 @@ export default function Promotions({ api, products = [], canManage = true, onCha
 
   useEffect(() => {
     setForm(null);
+    setSelectedId(null);
+    setMenuOpenId(null);
     load();
   }, [canManage]);
+
+  useEffect(() => {
+    if (!menuOpenId) return;
+    const handleOutside = (e) => {
+      if (!e.target.closest('.promo-kebab-wrap')) {
+        setMenuOpenId(null);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMenuOpenId(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [menuOpenId]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('vi');
@@ -201,6 +498,7 @@ export default function Promotions({ api, products = [], canManage = true, onCha
       if (methodFilter && !(p.rules || []).some((r) => r.rule_type === methodFilter)) return false;
       if (!q) return true;
       return [
+        p.code,
         p.name,
         p.description,
         ...(p.rules || []).map((r) => `${r.product_name || ''} ${r.voucher_code || ''}`),
@@ -211,12 +509,33 @@ export default function Promotions({ api, products = [], canManage = true, onCha
     });
   }, [programs, query, status, methodFilter]);
 
-  function open(p) {
+  const selectedProgram = useMemo(
+    () => (selectedId ? programs.find((p) => p.id === selectedId) || null : null),
+    [programs, selectedId]
+  );
+
+  function openDetail(p) {
+    setMenuOpenId(null);
+    setForm(null);
+    setDirty(false);
+    setSelectedId(p.id);
+    setError('');
+  }
+
+  function openEditor(p = null) {
+    setMenuOpenId(null);
     const next = p ? readProgram(p) : blankForm();
+    setSelectedId(p ? p.id : null);
     setForm(next);
     setDirty(false);
     setError('');
     setNotice('');
+  }
+
+  function closePanel() {
+    setForm(null);
+    setSelectedId(null);
+    setDirty(false);
   }
 
   function change(key, value) {
@@ -240,7 +559,9 @@ export default function Promotions({ api, products = [], canManage = true, onCha
         const savedOfType = f.rules.filter((r) => r.ruleType === type && r.id && !r.removed);
         if (
           savedOfType.length > 0 &&
-          !window.confirm(`Bỏ hình thức "${ruleLabels[type]}"? Các quy tắc đã lưu sẽ ngừng áp dụng; lịch sử hóa đơn vẫn được giữ nguyên.`)
+          !window.confirm(
+            `Bỏ hình thức "${ruleLabels[type]}"? Các quy tắc đã lưu sẽ ngừng áp dụng; lịch sử hóa đơn vẫn được giữ nguyên.`
+          )
         ) {
           return f;
         }
@@ -251,7 +572,6 @@ export default function Promotions({ api, products = [], canManage = true, onCha
         return { ...f, methods: { ...f.methods, [type]: false }, rules: nextRules };
       }
 
-      // Turning ON
       let nextRules = [...f.rules];
       const hasActive = nextRules.some((r) => r.ruleType === type && !r.removed);
       if (!hasActive) {
@@ -352,13 +672,16 @@ export default function Promotions({ api, products = [], canManage = true, onCha
     if (r.id && !window.confirm('Xóa quy tắc này? Lịch sử sử dụng vẫn được giữ nguyên.')) return;
     setForm((f) => ({
       ...f,
-      rules: r.id ? f.rules.map((x) => (x._key === r._key ? { ...x, removed: true } : x)) : f.rules.filter((x) => x._key !== r._key),
+      rules: r.id
+        ? f.rules.map((x) => (x._key === r._key ? { ...x, removed: true } : x))
+        : f.rules.filter((x) => x._key !== r._key),
     }));
     setDirty(true);
   }
 
   async function quickToggleProgram(e, p) {
-    e.stopPropagation();
+    e?.stopPropagation?.();
+    setMenuOpenId(null);
     if (!canManage || busy || togglingId) return;
     setTogglingId(p.id);
     setError('');
@@ -375,6 +698,35 @@ export default function Promotions({ api, products = [], canManage = true, onCha
       setError(err.message);
     } finally {
       setTogglingId(null);
+    }
+  }
+
+  async function deleteProgramById(p) {
+    setMenuOpenId(null);
+    if (!canManage || busy) return;
+    if (
+      !window.confirm(
+        `Xóa chương trình "${p.name}"? Các quy tắc sẽ ngừng áp dụng; lịch sử hóa đơn vẫn được giữ nguyên.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await api(`${endpoint}/${p.id}`, 'DELETE');
+      if (selectedId === p.id) setSelectedId(null);
+      if (form?.id === p.id) {
+        setForm(null);
+        setDirty(false);
+      }
+      setNotice('Đã xóa chương trình giảm giá.');
+      await load();
+      await onChanged?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -450,9 +802,11 @@ export default function Promotions({ api, products = [], canManage = true, onCha
     setBusy(true);
     setError('');
     try {
-      await api(endpoint + (form.id ? '/' + form.id : ''), form.id ? 'PUT' : 'POST', toPayload(form));
+      const editedId = form.id;
+      await api(endpoint + (editedId ? '/' + editedId : ''), editedId ? 'PUT' : 'POST', toPayload(form));
       setForm(null);
       setDirty(false);
+      setSelectedId(editedId || null);
       setNotice('Đã lưu chương trình giảm giá thành công.');
       await load();
       await onChanged?.();
@@ -464,7 +818,7 @@ export default function Promotions({ api, products = [], canManage = true, onCha
   }
 
   async function programAction(remove = false) {
-    if (!canManage || busy) return;
+    if (!canManage || busy || !form?.id) return;
     if (
       remove &&
       !window.confirm('Xóa chương trình giảm giá này? Các quy tắc sẽ ngừng áp dụng; lịch sử hóa đơn vẫn được giữ nguyên.')
@@ -479,8 +833,10 @@ export default function Promotions({ api, products = [], canManage = true, onCha
         remove ? 'DELETE' : 'PATCH',
         remove ? undefined : { active: !form.active }
       );
+      const targetId = form.id;
       setForm(null);
       setDirty(false);
+      setSelectedId(remove ? null : targetId);
       setNotice(remove ? 'Đã xóa chương trình giảm giá.' : 'Đã cập nhật trạng thái chương trình.');
       await load();
       await onChanged?.();
@@ -492,19 +848,26 @@ export default function Promotions({ api, products = [], canManage = true, onCha
   }
 
   const selectedMethodCount = form ? METHOD_ORDER.filter((m) => form.methods[m]).length : 0;
+  const showingDetail = !form && !!selectedProgram;
+  const showingEditor = !!form;
+  const activeRowId = form?.id || selectedProgram?.id || null;
 
   return (
     <section className="promotions-page">
-      <header className="page-heading">
+      <header className="page-heading promo-page-heading">
         <div>
-          <span className="eyebrow">KHUYẾN MÃI & ƯU ĐÃI</span>
-          <h1>Mã giảm giá &amp; Chương trình khuyến mãi</h1>
+          <h1>Ưu đãi và mã giảm giá</h1>
         </div>
-        {canManage && (
-          <button className="primary" disabled={busy || loading} onClick={() => open()}>
-            + Tạo chương trình giảm giá
+        <div className="promo-header-actions">
+          <button type="button" className="secondary" disabled={busy || loading} onClick={load}>
+            Làm mới
           </button>
-        )}
+          {canManage && (
+            <button type="button" className="primary" disabled={busy || loading} onClick={() => openEditor(null)}>
+              Tạo chương trình
+            </button>
+          )}
+        </div>
       </header>
 
       {notice && (
@@ -518,124 +881,175 @@ export default function Promotions({ api, products = [], canManage = true, onCha
         </p>
       )}
 
-      <div className="toolbar">
-        <label className="search">
-          <span>⌕</span>
-          <input
-            aria-label="Tìm chương trình"
-            placeholder="Tên chương trình, sản phẩm, mã voucher…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <select
-          aria-label="Lọc hình thức khuyến mãi"
-          value={methodFilter}
-          onChange={(e) => setMethodFilter(e.target.value)}
-        >
-          <option value="">Tất cả hình thức</option>
-          {METHOD_ORDER.map((m) => (
-            <option key={m} value={m}>
-              {ruleLabels[m]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Lọc trạng thái chương trình"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">Tất cả trạng thái</option>
-          {Object.entries(statusLabels).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <span className="count">{rows.length} chương trình</span>
-        <button className="secondary" disabled={busy || loading} onClick={load}>
-          ↻ Làm mới
-        </button>
-      </div>
+      <MainSubArea
+        className={`promotions-main-sub${showingDetail ? ' is-detail' : ''}${showingEditor ? ' is-editor' : ''}`}
+      >
+        <section className="promo-list-card">
+          <div className="promo-list-controls">
+            <input
+              type="search"
+              className="promo-search-input"
+              aria-label="Tìm chương trình"
+              placeholder="Tìm mã hoặc tên chương trình..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="promo-filter-row">
+              <select
+                aria-label="Lọc hình thức khuyến mãi"
+                value={methodFilter}
+                onChange={(e) => setMethodFilter(e.target.value)}
+              >
+                <option value="">Tất cả hình thức</option>
+                {METHOD_ORDER.map((m) => (
+                  <option key={m} value={m}>
+                    {ruleLabels[m]}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Lọc trạng thái chương trình"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">Tất cả trạng thái</option>
+                {Object.entries(filterStatusLabels).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <span className="promo-list-count">{rows.length} CT</span>
+            </div>
+          </div>
 
-      <MainSubArea className="promotions-main-sub">
-        <section className="content-panel">
           {loading ? (
             <p role="status" className="empty">
               Đang tải chương trình…
             </p>
           ) : (
-            <div className="table-scroll">
-              <table className="promotion-program-table">
+            <div className="promo-table-wrap">
+              <table className="promo-list-table">
                 <thead>
                   <tr>
                     <th>Chương trình</th>
-                    <th>Hình thức áp dụng</th>
-                    <th>Thời gian hiệu lực</th>
-                    <th>Lượt dùng</th>
-                    <th>Trạng thái</th>
-                    {canManage && <th>Bật / Tắt</th>}
+                    <th className="promo-col-offer">Ưu đãi</th>
+                    <th className="promo-col-validity">Hiệu lực</th>
+                    {canManage && <th className="promo-col-action">Thao tác</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((p) => {
                     const st = programState(p);
-                    const chips = summarizeMethods(p);
                     const usage = programUsageSummary(p);
+                    const code = programCodeBadge(p);
+                    const isSelected = activeRowId === p.id;
                     return (
-                      <tr key={p.id} {...rowProps(form?.id === p.id, () => open(p))}>
+                      <tr key={p.id} {...rowProps(isSelected, () => openDetail(p))}>
                         <td>
-                          <strong>{p.name}</strong>
-                          {p.description && <small className="promo-desc-line">{p.description}</small>}
-                        </td>
-                        <td>
-                          <div className="promo-method-chips">
-                            {chips.length ? (
-                              chips.map((c) => (
-                                <span key={c.type} className={`promo-chip promo-chip-${c.type.toLowerCase()}`}>
-                                  {c.label}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="muted">Chưa có quy tắc</span>
-                            )}
+                          <div className="promo-cell-program">
+                            <span className="promo-code-pill">{code}</span>
+                            <strong className="promo-row-name">{p.name}</strong>
+                            <small className="promo-row-sub">{programMethodsSubtitle(p)}</small>
                           </div>
                         </td>
-                        <td>
-                          {formatDate(p.valid_from)} → {formatDate(p.valid_to)}
-                        </td>
-                        <td>
-                          <div className="promo-usage-cell">
-                            <strong>
-                              {usage.limit != null ? `${usage.used} / ${usage.limit}` : `${usage.used} lượt`}
-                            </strong>
-                            <small className="muted">
-                              {usage.limit == null ? 'Không giới hạn' : ''}
-                              {usage.perCustomer != null
-                                ? `${usage.limit == null ? ' · ' : ''}${usage.perCustomer}/khách`
-                                : ''}
+                        <td className="promo-col-offer">
+                          <div className="promo-cell-offer">
+                            <strong className="promo-offer-value">{programOfferSummary(p)}</strong>
+                            <small className="promo-offer-usage">
+                              {usage.limit != null ? `${usage.used}/${usage.limit} lượt` : `${usage.used} lượt`}
                             </small>
                           </div>
                         </td>
-                        <td>
-                          <span className={`badge ${st === 'ACTIVE' ? 'AVAILABLE' : st === 'FUTURE' ? 'MAINTENANCE' : 'neutral'}`}>
-                            {statusLabels[st]}
-                          </span>
+                        <td className="promo-col-validity">
+                          <div className="promo-cell-validity">
+                            <span className="promo-date-start" title={`Từ ${formatDateFull(p.valid_from)}`}>
+                              {formatDateShort(p.valid_from)}
+                            </span>
+                            <span className="promo-date-end" title={`Đến ${formatDateFull(p.valid_to)}`}>
+                              {formatDateShort(p.valid_to)}
+                            </span>
+                            {canManage ? (
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={!!p.is_active}
+                                aria-label={`${p.is_active ? 'Tắt' : 'Bật'} chương trình ${p.name}`}
+                                title={p.is_active ? 'Bấm để tắt chương trình' : 'Bấm để bật chương trình'}
+                                className={`promo-status-pill is-interactive is-${st.toLowerCase()}`}
+                                disabled={busy || togglingId === p.id}
+                                onClick={(e) => quickToggleProgram(e, p)}
+                              >
+                                <i className="promo-status-dot" />
+                                <span>{statusLabels[st]}</span>
+                              </button>
+                            ) : (
+                              <span className={`promo-status-pill is-${st.toLowerCase()}`}>
+                                <i className="promo-status-dot" />
+                                <span>{statusLabels[st]}</span>
+                              </span>
+                            )}
+                          </div>
                         </td>
                         {canManage && (
-                          <td>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={!!p.is_active}
-                              aria-label={`${p.is_active ? 'Tắt' : 'Bật'} chương trình ${p.name}`}
-                              className={`promo-toggle-btn${p.is_active ? ' is-on' : ''}`}
-                              disabled={busy || togglingId === p.id}
-                              onClick={(e) => quickToggleProgram(e, p)}
-                            >
-                              <span className="promo-toggle-knob" />
-                              <span>{p.is_active ? 'Đang bật' : 'Đang tắt'}</span>
-                            </button>
+                          <td className="promo-col-action">
+                            <div className="promo-kebab-wrap">
+                              <button
+                                type="button"
+                                className="promo-kebab-btn"
+                                aria-label={`Thao tác cho ${p.name}`}
+                                aria-expanded={menuOpenId === p.id}
+                                disabled={busy}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMenuOpenId((cur) => (cur === p.id ? null : p.id));
+                                }}
+                              >
+                                ⋮
+                              </button>
+                              {menuOpenId === p.id && (
+                                <div className="promo-action-menu" role="menu">
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openDetail(p);
+                                    }}
+                                  >
+                                    Xem chi tiết
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEditor(p);
+                                    }}
+                                  >
+                                    Chỉnh sửa
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={(e) => quickToggleProgram(e, p)}
+                                  >
+                                    {p.is_active ? 'Tắt chương trình' : 'Bật chương trình'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="is-danger"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deleteProgramById(p);
+                                    }}
+                                  >
+                                    Xóa chương trình
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -648,36 +1062,54 @@ export default function Promotions({ api, products = [], canManage = true, onCha
           )}
         </section>
 
-        {form && (
+        {showingDetail && (
           <InlinePanel
-            onClose={() => {
-              setForm(null);
-              setDirty(false);
-            }}
+            onClose={closePanel}
+            busy={busy}
+            changed={false}
+            panelKey={`detail-${selectedProgram.id}`}
+            valid={loading || rows.some((p) => p.id === selectedProgram.id)}
+          >
+            <PromotionDetailView
+              program={selectedProgram}
+              products={products}
+              canManage={canManage}
+              busy={busy}
+              onEdit={(p) => openEditor(p)}
+              onClose={closePanel}
+            />
+          </InlinePanel>
+        )}
+
+        {showingEditor && (
+          <InlinePanel
+            onClose={closePanel}
             busy={busy}
             changed={dirty}
-            panelKey={form.id || 'new'}
+            panelKey={`edit-${form.id || 'new'}`}
             valid={!form.id || loading || rows.some((p) => p.id === form.id)}
           >
             <section className="promotion-program-panel">
               <div className="dialog-head">
-                <h2>
-                  {form.id
-                    ? canManage
-                      ? 'Chỉnh sửa chương trình giảm giá'
-                      : 'Chi tiết chương trình giảm giá'
-                    : 'Tạo chương trình giảm giá'}
-                </h2>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label="Đóng chương trình"
-                  onClick={() => {
-                    setForm(null);
-                    setDirty(false);
-                  }}
-                >
-                  X
+                <div className="promo-editor-head-left">
+                  {form.id && (
+                    <button
+                      type="button"
+                      className="secondary promo-back-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        if (dirty && !window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi để quay lại?')) return;
+                        setForm(null);
+                        setDirty(false);
+                      }}
+                    >
+                      ← Chi tiết
+                    </button>
+                  )}
+                  <h2>{form.id ? 'Chỉnh sửa chương trình giảm giá' : 'Tạo chương trình giảm giá'}</h2>
+                </div>
+                <button type="button" disabled={busy} aria-label="Đóng chương trình" onClick={closePanel}>
+                  ✕
                 </button>
               </div>
 
@@ -783,10 +1215,7 @@ export default function Promotions({ api, products = [], canManage = true, onCha
                       {METHOD_ORDER.map((type) => {
                         const checked = !!form.methods[type];
                         return (
-                          <label
-                            key={type}
-                            className={`promo-method-card${checked ? ' active' : ''}`}
-                          >
+                          <label key={type} className={`promo-method-card${checked ? ' active' : ''}`}>
                             <div className="promo-method-card-top">
                               <input
                                 type="checkbox"

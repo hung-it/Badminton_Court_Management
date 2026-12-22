@@ -536,23 +536,139 @@ code.clickable-code:hover{background:#dbe8d8;color:#0e3527}
 }
 
 /* Redesigned Mã giảm giá / Chương trình khuyến mãi */
-.promotions-main-sub.ms-open{grid-template-columns:minmax(0,1.2fr) minmax(430px,1fr)}
-@media(max-width:1120px){.promotions-main-sub.ms-open{grid-template-columns:minmax(0,1fr)}}
-.promo-desc-line{display:block;font-size:12px;color:#64746a;margin-top:3px;line-height:1.4}
-.promo-method-chips{display:flex;flex-wrap:wrap;gap:6px}
-.promo-chip{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}
-.promo-chip-product{background:#edf6ea;color:#285b3a;border-color:#cfe2ca}
-.promo-chip-invoice_total{background:#eef4fb;color:#234f7c;border-color:#cdddf0}
-.promo-chip-voucher{background:#fbf3e4;color:#8a5514;border-color:#edd8b3}
-.promo-usage-cell{display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.promo-usage-cell small{font-size:11.5px}
-.promo-toggle-btn{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border-radius:999px;border:1px solid #d4ddd0;background:#f4f6f2;color:#56695b;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-.promo-toggle-btn:hover:not(:disabled){border-color:#7d9c6c}
-.promo-toggle-btn .promo-toggle-knob{width:14px;height:14px;border-radius:50%;background:#99a89d;transition:background .15s}
-.promo-toggle-btn.is-on{background:#e7f4e4;border-color:#8bab7c;color:#174d3a}
-.promo-toggle-btn.is-on .promo-toggle-knob{background:#2d7a47}
-.promo-toggle-btn:disabled{opacity:.6;cursor:not-allowed}
+.promotions-page .promo-page-heading{margin-bottom:20px;align-items:center}
+.promotions-page .promo-page-heading h1{font-size:26px;font-weight:700;letter-spacing:-.5px;margin:0;color:#1e2f28}
+.promo-header-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.promo-header-actions .secondary{height:40px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:600;color:#3d4f45;background:#fff;border:1px solid #dde3da}
+.promo-header-actions .secondary:hover:not(:disabled){background:#f7f9f5;border-color:#c6d1c2}
+.promo-header-actions .primary{height:40px;padding:0 18px;border-radius:10px;font-size:13px;font-weight:600}
 
+.promotions-main-sub{gap:16px;align-items:start}
+.promotions-main-sub.ms-open.is-detail{grid-template-columns:minmax(420px,0.88fr) minmax(0,1.32fr)}
+.promotions-main-sub.ms-open.is-editor{grid-template-columns:minmax(410px,0.92fr) minmax(440px,1.08fr)}
+.promotions-main-sub.is-detail .ms-sub{background:transparent;border:0;border-radius:0;box-shadow:none;max-height:none;overflow:visible}
+.promotions-main-sub.is-detail .ms-panel{padding:0}
+.ms-panel:has(.promo-detail-view)>.ms-close{display:none}
+@media(max-width:1180px){
+  .promotions-main-sub.ms-open.is-detail,
+  .promotions-main-sub.ms-open.is-editor{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Left Master List Card */
+.promo-list-card{background:#fff;border:1px solid #e4e8e1;border-radius:16px;padding:12px;box-shadow:0 2px 10px rgba(18,62,50,.04);min-width:0}
+.promo-list-controls{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.promo-search-input{width:100%;height:42px;padding:0 14px;border:1px solid #dfe5dc;border-radius:10px;background:#fff;font-size:13.5px;color:#243b32;outline:none;transition:border-color .15s,box-shadow .15s}
+.promo-search-input::placeholder{color:#919d94}
+.promo-search-input:focus{border-color:#7d9c6c;box-shadow:0 0 0 3px rgba(125,156,108,.16)}
+.promo-filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.promo-filter-row select{height:34px;padding:0 10px;border:1px solid #e1e6dd;border-radius:8px;font-size:12px;color:#485a4f;background:#fafbf9;flex:1;min-width:125px}
+.promo-list-count{font-size:12px;font-weight:600;color:#7a877d;white-space:nowrap;padding:0 4px}
+
+.promo-table-wrap{overflow:visible}
+@media(max-width:760px){.promo-table-wrap{overflow-x:auto}}
+.promo-list-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.promo-list-table thead th{background:#fbf6f0;color:#8c5b3c;font-size:11.5px;font-weight:600;padding:10px 7px;text-align:left;white-space:nowrap;border:0;vertical-align:middle}
+.promo-list-table thead th:first-child{border-radius:10px 0 0 10px;padding-left:12px}
+.promo-list-table thead th:last-child{border-radius:0 10px 10px 0;padding-right:8px}
+.promo-list-table thead th.promo-col-offer{text-align:center}
+.promo-list-table thead th.promo-col-action{text-align:center;width:42px;white-space:normal;line-height:1.25}
+
+.promo-list-table tbody tr{transition:background .15s}
+.promo-list-table tbody td{padding:12px 7px;border-top:1px solid #eff2ec;vertical-align:middle;white-space:normal}
+.promo-list-table tbody tr:first-child td{border-top:0}
+.promo-list-table tbody td:first-child{padding-left:10px;border-left:3px solid transparent}
+.promo-list-table tbody td:last-child{padding-right:8px}
+.promo-list-table tbody tr:hover td{background:#fafbf9}
+.promo-list-table tbody tr[aria-selected=true] td{background:#fdf3e9}
+.promo-list-table tbody tr[aria-selected=true] td:first-child{border-left-color:#c85a2c}
+
+.promo-cell-program{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:120px}
+.promo-code-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;background:#fdf1e3;color:#a85124;font-size:10.5px;font-weight:700;letter-spacing:.2px;line-height:1.4;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.promo-list-table tbody tr[aria-selected=true] .promo-code-pill{background:transparent;padding-left:0;color:#9d491e}
+.promo-row-name{font-size:13px;font-weight:700;color:#1e2f28;line-height:1.35;overflow-wrap:anywhere}
+.promo-row-sub{font-size:11px;color:#7e8a81;line-height:1.35}
+
+.promo-col-offer{text-align:center;width:78px}
+.promo-cell-offer{display:flex;flex-direction:column;align-items:center;gap:3px}
+.promo-offer-value{font-size:13px;font-weight:700;color:#c85a2c;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+.promo-offer-usage{font-size:10.5px;color:#828e85;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.promo-col-validity{width:88px}
+.promo-cell-validity{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.promo-date-start{font-size:11.5px;font-weight:500;color:#283b32;white-space:nowrap;font-variant-numeric:tabular-nums}
+.promo-date-end{font-size:11px;color:#869289;white-space:nowrap;font-variant-numeric:tabular-nums;margin-bottom:4px}
+
+.promo-status-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.3;white-space:nowrap;border:1px solid transparent}
+.promo-status-pill.is-interactive{cursor:pointer;transition:filter .15s,transform .1s}
+.promo-status-pill.is-interactive:hover:not(:disabled){filter:brightness(.95)}
+.promo-status-pill.is-interactive:disabled{opacity:.6;cursor:not-allowed}
+.promo-status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.promo-status-pill.is-active{background:#e5f5ec;color:#1b6e42;border-color:#cdebd9}
+.promo-status-pill.is-active .promo-status-dot{background:#1f9d5a}
+.promo-status-pill.is-off{background:#fdf1e0;color:#9a5e16;border-color:#f5dfc0}
+.promo-status-pill.is-off .promo-status-dot{background:#d4882a}
+.promo-status-pill.is-future{background:#eaf0fc;color:#265399;border-color:#d2dff8}
+.promo-status-pill.is-future .promo-status-dot{background:#3b76d6}
+.promo-status-pill.is-expired{background:#eef1ee;color:#637067;border-color:#dde3de}
+.promo-status-pill.is-expired .promo-status-dot{background:#8a978e}
+
+.promo-col-action{text-align:center;width:40px}
+.promo-kebab-wrap{position:relative;display:inline-flex;justify-content:center}
+.promo-kebab-btn{width:28px;height:28px;border-radius:50%;border:1px solid #e6eae3;background:#fff;color:#5a6b60;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:background .15s,border-color .15s}
+.promo-kebab-btn:hover{background:#f4f7f2;border-color:#cdd7ca;color:#174d3a}
+.promo-action-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:160px;background:#fff;border:1px solid #dfe5dc;border-radius:10px;box-shadow:0 10px 28px rgba(18,62,50,.14);padding:5px;z-index:25;display:flex;flex-direction:column;gap:2px}
+.promo-action-menu button{width:100%;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#243b32;white-space:nowrap}
+.promo-action-menu button:hover{background:#f3f7f1;color:#174d3a}
+.promo-action-menu button.is-danger{color:#b54736}
+.promo-action-menu button.is-danger:hover{background:#fff1ee;color:#992f20}
+
+/* Right Detail View (3-Column Breakdown) */
+.promo-detail-view{display:flex;flex-direction:column;gap:14px;min-width:0}
+.promo-detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:2px 2px 0}
+.promo-detail-title-wrap{min-width:0;flex:1}
+.promo-detail-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.promo-detail-header h2{margin:0;font-size:18px;font-weight:700;color:#1e2f28;line-height:1.35;letter-spacing:-.2px}
+.promo-detail-meta{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;color:#6c7a71;line-height:1.4}
+.promo-detail-code{font-weight:700;color:#9d491e;background:#fdf1e3;padding:1px 7px;border-radius:5px;font-size:11px}
+.promo-detail-desc{flex-basis:100%;color:#5a6b60}
+.promo-detail-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.promo-edit-btn{height:34px;padding:0 13px;border-radius:9px;font-size:12.5px;font-weight:600;color:#174d3a;background:#fff;border:1px solid #d7e1d4}
+.promo-edit-btn:hover:not(:disabled){background:#f1f6ee;border-color:#9bb692}
+.promo-close-btn{width:34px;height:34px;border-radius:9px;border:1px solid #dfe4dc;background:#fff;color:#4f5f55;font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.promo-close-btn:hover:not(:disabled){background:#f4f7f2;color:#1e2f28;border-color:#c6d0c3}
+
+.promo-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+@media(max-width:1320px){.promo-detail-grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+@media(max-width:640px){.promo-detail-grid{grid-template-columns:minmax(0,1fr)}}
+
+.promo-detail-card{background:#fff;border:1px solid #e6eae2;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:430px;box-shadow:0 2px 10px rgba(18,62,50,.035)}
+.promo-detail-card.is-empty-card{min-height:240px}
+@media(min-width:1321px){.promo-detail-card.is-empty-card{min-height:430px}}
+.promo-detail-card-head{display:flex;align-items:center;gap:9px;padding:14px 16px;border-bottom:1px solid rgba(0,0,0,.04)}
+.promo-detail-card-head h3{margin:0;font-size:14px;font-weight:700;color:#1e2f28;line-height:1.3}
+.promo-card-icon{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.promo-detail-card-head.is-product{background:#fef1e0}
+.promo-detail-card-head.is-product .promo-card-icon{color:#b35c20}
+.promo-detail-card-head.is-invoice{background:#eaf0fc}
+.promo-detail-card-head.is-invoice .promo-card-icon{color:#355ea8}
+.promo-detail-card-head.is-voucher{background:#e6f5ec}
+.promo-detail-card-head.is-voucher .promo-card-icon{color:#217a4b}
+
+.promo-detail-cols{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid #f0f2ed;font-size:12px;font-weight:600;color:#8c6345}
+.promo-detail-rows{display:flex;flex-direction:column;flex:1}
+.promo-detail-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid #f2f4ef}
+.promo-detail-row:last-child{border-bottom:0}
+.promo-detail-row.is-rule-off{opacity:.55}
+.promo-detail-item{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.promo-detail-item strong{font-size:13.5px;font-weight:600;color:#1e2f28;line-height:1.35;overflow-wrap:anywhere}
+.promo-detail-item small{font-size:11.5px;color:#849087;line-height:1.35;overflow-wrap:anywhere}
+.promo-voucher-pill{display:inline-flex;align-items:center;padding:4px 9px;border-radius:7px;background:#fdf2e4;color:#a85124;font-size:12px;font-weight:700;letter-spacing:.3px;line-height:1.2;white-space:nowrap}
+.promo-detail-discount{font-size:14.5px;font-weight:700;color:#c85a2c;white-space:nowrap;font-variant-numeric:tabular-nums;flex-shrink:0}
+.promo-detail-empty{margin:auto;padding:28px 16px;text-align:center;font-size:12.5px;color:#99a49c}
+
+/* Editor Panel */
+.promo-editor-head-left{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.promo-back-btn{padding:5px 10px;font-size:12px;font-weight:600;border-radius:7px}
 .promotion-program-panel .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .promotion-program-panel .promo-span-full{grid-column:1 / -1}
 @media(max-width:560px){.promotion-program-panel .form-grid{grid-template-columns:minmax(0,1fr)}}
