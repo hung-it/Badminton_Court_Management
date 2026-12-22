@@ -158,10 +158,10 @@ const assert = require('node:assert/strict');
 
     // 1. Open Mã giảm giá tab
     await page.getByRole('button', { name: 'Mã giảm giá', exact: true }).click();
-    await page.getByRole('heading', { name: 'Mã giảm giá & Chương trình khuyến mãi' }).waitFor();
+    await page.getByRole('heading', { name: 'Ưu đãi và mã giảm giá' }).waitFor();
 
     // 2. Open Create Program form
-    await page.getByRole('button', { name: '+ Tạo chương trình giảm giá', exact: true }).click();
+    await page.getByRole('button', { name: 'Tạo chương trình', exact: true }).click();
     await page.getByLabel('Tên chương trình', { exact: true }).fill('Siêu ưu đãi cuối năm');
     await page.getByLabel('Ngày bắt đầu', { exact: true }).fill(today);
     await page.getByLabel('Ngày kết thúc', { exact: true }).fill(nextMonth);
@@ -169,7 +169,7 @@ const assert = require('node:assert/strict');
     await page.getByLabel('Lượt dùng mỗi khách', { exact: true }).fill('2');
 
     // Validation check: 0 methods selected -> blocked
-    await page.getByRole('button', { name: 'Tạo chương trình', exact: true }).click();
+    await page.locator('.promotion-program-panel button[type="submit"]').click();
     await page.getByText('Vui lòng chọn ít nhất 1 hình thức khuyến mãi', { exact: false }).waitFor();
 
     // 3. Select all 3 methods
@@ -204,7 +204,7 @@ const assert = require('node:assert/strict');
     await page.getByLabel('Giảm tối đa voucher 1', { exact: true }).fill('100000');
 
     // Submit and verify payload
-    await page.getByRole('button', { name: 'Tạo chương trình', exact: true }).click();
+    await page.locator('.promotion-program-panel button[type="submit"]').click();
     await page.getByText('Đã lưu chương trình giảm giá thành công.', { exact: true }).waitFor();
 
     assert.ok(lastCreatedPayload, 'Expected POST payload');
@@ -241,11 +241,10 @@ const assert = require('node:assert/strict');
     assert.equal(voucherRule.maxTotalUsage, 100);
     assert.equal(voucherRule.maxUsagePerCustomer, 2);
 
-    // 4. Verify table renders chips, usage, and quick ON/OFF toggle works
-    await page.getByText('Sản phẩm (2)', { exact: true }).waitFor();
-    await page.getByText('Hóa đơn (1)', { exact: true }).waitFor();
-    await page.getByText('Voucher: SUMMER20', { exact: true }).waitFor();
-    await page.getByText('0 / 100', { exact: true }).waitFor();
+    // 4. Verify compact table renders summary, usage, and quick ON/OFF toggle works
+    await page.getByText('Sản phẩm · Hóa đơn · Voucher', { exact: true }).waitFor();
+    await page.getByText('3 hình thức', { exact: true }).waitFor();
+    await page.getByText('0/100 lượt', { exact: true }).waitFor();
 
     await page.getByRole('switch', { name: 'Tắt chương trình Siêu ưu đãi cuối năm' }).click();
     await page.getByText('Đã tắt chương trình "Siêu ưu đãi cuối năm".', { exact: true }).waitFor();
@@ -256,7 +255,7 @@ const assert = require('node:assert/strict');
     assert.equal(statusToggles[1].active, true);
 
     // 5. Create a 1-method program (KM theo voucher - fixed amount)
-    await page.getByRole('button', { name: '+ Tạo chương trình giảm giá', exact: true }).click();
+    await page.getByRole('button', { name: 'Tạo chương trình', exact: true }).click();
     await page.getByLabel('Tên chương trình', { exact: true }).fill('Voucher giảm 30k');
     await page.getByLabel('Tổng lượt dùng tối đa', { exact: true }).fill('25');
     await page.getByLabel('KM theo voucher', { exact: true }).check();
@@ -264,7 +263,7 @@ const assert = require('node:assert/strict');
     await page.getByLabel('Kiểu giảm voucher 1', { exact: true }).selectOption('AMOUNT');
     await page.getByLabel('Mức giảm voucher 1', { exact: true }).fill('30000');
     await page.getByLabel('Giá trị tối thiểu voucher 1', { exact: true }).fill('200000');
-    await page.getByRole('button', { name: 'Tạo chương trình', exact: true }).click();
+    await page.locator('.promotion-program-panel button[type="submit"]').click();
     await page.getByText('Đã lưu chương trình giảm giá thành công.', { exact: true }).waitFor();
     assert.equal(lastCreatedPayload.rules.length, 1);
     assert.equal(lastCreatedPayload.rules[0].ruleType, 'VOUCHER');
@@ -272,8 +271,16 @@ const assert = require('node:assert/strict');
     assert.equal(lastCreatedPayload.rules[0].discountValue, 30000);
     assert.equal(lastCreatedPayload.rules[0].maxTotalUsage, 25);
 
-    // 6. Edit existing 3-method program and verify pre-populated state + PUT save
+    // 6. Click existing 3-method program -> opens 3-column detail view
     await page.getByText('Siêu ưu đãi cuối năm', { exact: true }).click();
+    await page.getByRole('heading', { name: /Chi tiết áp dụng — Siêu ưu đãi cuối năm/ }).waitFor();
+    await page.locator('.promo-detail-card').getByText('Nước suối 500ml', { exact: true }).waitFor();
+    await page.locator('.promo-detail-card').getByText('Ống cầu lông 12 quả', { exact: true }).waitFor();
+    await page.locator('.promo-detail-card').getByText('15%', { exact: true }).waitFor();
+    await page.locator('.promo-detail-card').getByText('SUMMER20', { exact: true }).waitFor();
+
+    // 7. Click "Chỉnh sửa" from detail view -> verify pre-populated edit form + PUT save
+    await page.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
     await page.getByRole('heading', { name: 'Chỉnh sửa chương trình giảm giá' }).waitFor();
     assert.equal(await page.getByLabel('Chọn sản phẩm Nước suối 500ml').isChecked(), true);
     assert.equal(await page.getByLabel('Chọn sản phẩm Ống cầu lông 12 quả').isChecked(), true);
@@ -283,8 +290,10 @@ const assert = require('node:assert/strict');
     assert.ok(lastUpdatedPayload);
     const updatedWater = lastUpdatedPayload.rules.find((r) => r.productId === prodWater.id);
     assert.equal(updatedWater.discountValue, 20);
+    // Returns to detail view with updated discount
+    await page.getByRole('heading', { name: /Chi tiết áp dụng — Siêu ưu đãi cuối năm/ }).waitFor();
 
-    console.log('PASS: 1-method & 3-method program creation, per-product diff discounts (% & đ), invoice fixed/percent, voucher fixed/percent, usage limits, validity dates, edit PUT, and live ON/OFF toggle verified.');
+    console.log('PASS: 3-column detail view, 1-method & 3-method program creation, per-product diff discounts (% & đ), invoice fixed/percent, voucher fixed/percent, usage limits, validity dates, edit PUT, and live ON/OFF toggle verified.');
   } finally {
     await browser.close();
   }
